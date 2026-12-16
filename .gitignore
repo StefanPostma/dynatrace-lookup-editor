@@ -30,12 +30,13 @@ docs/superpowers/
 *.sublime-workspace
 .history/
 
-# IDE - VSCode
-/.vscode/*
-!/.vscode/settings.json
-!/.vscode/tasks.json
-!/.vscode/launch.json
-!/.vscode/extensions.json
+# IDE - VSCode (launch.json holds a developer's own tenant URL)
+/.vscode/
+
+# Local AI coding-assistant config and instructions
+/.mcp.json
+/AGENTS.md
+/CLAUDE.md
 
 # System Files
 .DS_Store
