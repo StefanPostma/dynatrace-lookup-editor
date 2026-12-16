@@ -1,5 +1,17 @@
 import { normalizeLong, normalizeTimestamp } from './serialize';
-import type { Cell, ColumnType, Row } from './types';
+import type { Cell, ColumnType, LookupMeta, Row } from './types';
+
+export const MAX_DISPLAY_NAME = 200;
+export const MAX_DESCRIPTION = 1000;
+
+/** Problem with the display name or description of a save request, or null. */
+export function descriptiveProblem(meta: Pick<LookupMeta, 'displayName' | 'description'>): string | null {
+  if (meta.displayName !== undefined && typeof meta.displayName !== 'string') return 'Malformed save request';
+  if (meta.description !== undefined && typeof meta.description !== 'string') return 'Malformed save request';
+  if ((meta.displayName?.length ?? 0) > MAX_DISPLAY_NAME) return `The display name can have at most ${MAX_DISPLAY_NAME} characters`;
+  if ((meta.description?.length ?? 0) > MAX_DESCRIPTION) return `The description can have at most ${MAX_DESCRIPTION} characters`;
+  return null;
+}
 
 export type CellResult = { ok: true; value: Cell } | { ok: false; error: string };
 

@@ -14,6 +14,7 @@ import { MessageContainer } from "@dynatrace/strato-components/content";
 import { Paragraph } from "@dynatrace/strato-components/typography";
 import type { Column, LookupTable } from "../../../shared/types";
 import { importCsv } from "../data/importCsv";
+import { MAX_DESCRIPTION, MAX_DISPLAY_NAME } from "../../../shared/validate";
 import { parseColumnSpec, validateNewLookup } from "../data/newLookup";
 
 export interface NewLookupDraft {
@@ -129,11 +130,11 @@ export function NewLookupDialog({ onDismiss, onCreate }: NewLookupDialogProps) {
         </FormField>
         <FormField>
           <Label>Display name</Label>
-          <TextInput value={displayName} onChange={(v) => setDisplayName(v)} />
+          <TextInput value={displayName} maxLength={MAX_DISPLAY_NAME} onChange={(v) => setDisplayName(v)} />
         </FormField>
         <FormField>
           <Label>Description</Label>
-          <TextInput value={description} onChange={(v) => setDescription(v)} />
+          <TextInput value={description} maxLength={MAX_DESCRIPTION} onChange={(v) => setDescription(v)} />
         </FormField>
         <RadioGroup value={source} onChange={(v) => setSource(v as Source)}>
           <Radio value="columns">Start with empty columns</Radio>

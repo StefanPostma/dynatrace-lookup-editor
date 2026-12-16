@@ -1,7 +1,7 @@
 import type { FileInfo } from '../../../shared/query';
 import { toJsonl } from '../../../shared/serialize';
 import type { LookupMeta, SaveErrorCode, SaveRequest, SaveResult } from '../../../shared/types';
-import { duplicateKeys } from '../../../shared/validate';
+import { descriptiveProblem, duplicateKeys } from '../../../shared/validate';
 
 /** App function input is capped at 5 MB; keep a margin for the rest of the request. */
 export const MAX_SAVE_BYTES = 4_500_000;
@@ -17,6 +17,8 @@ export function checkBeforeSave(request: SaveRequest): string | null {
   const { table } = request;
   const { lookupField } = request.meta;
   if (table.rows.length === 0) return 'A lookup needs at least one row';
+  const descriptive = descriptiveProblem(request.meta);
+  if (descriptive) return descriptive;
   if (!table.columns.some((c) => c.name === lookupField)) return `Key column "${lookupField}" is not one of the columns`;
   const dups = duplicateKeys(table.rows, lookupField);
   if (dups.length > 0) {

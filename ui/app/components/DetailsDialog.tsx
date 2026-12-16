@@ -4,6 +4,7 @@ import { Flex } from '@dynatrace/strato-components/layouts';
 import { Button } from '@dynatrace/strato-components/buttons';
 import { FormField, Label, TextInput } from '@dynatrace/strato-components/forms';
 import { Paragraph } from '@dynatrace/strato-components/typography';
+import { MAX_DESCRIPTION, MAX_DISPLAY_NAME } from '../../../shared/validate';
 import type { Descriptive } from '../data/saveLogic';
 
 export interface DetailsDialogProps {
@@ -42,11 +43,11 @@ export function DetailsDialog({ initial, onCancel, onApply }: DetailsDialogProps
         <Paragraph>The change is stored when you save the lookup.</Paragraph>
         <FormField>
           <Label>Display name</Label>
-          <TextInput value={displayName} onChange={(v) => setDisplayName(v)} />
+          <TextInput value={displayName} maxLength={MAX_DISPLAY_NAME} onChange={(v) => setDisplayName(v)} />
         </FormField>
         <FormField>
           <Label>Description</Label>
-          <TextInput value={description} onChange={(v) => setDescription(v)} />
+          <TextInput value={description} maxLength={MAX_DESCRIPTION} onChange={(v) => setDescription(v)} />
         </FormField>
       </Flex>
     </Modal>

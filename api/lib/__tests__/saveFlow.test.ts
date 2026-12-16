@@ -119,6 +119,12 @@ describe('saveFlow: INVALID', () => {
     ['invalid cell value', (r) => (r.table.rows[0].port = 'abc'), /Invalid long value in column port/],
     ['invalid column name', (r) => (r.table.columns[2].name = 'bad name'), /Invalid column name/],
     ['duplicate column name', (r) => (r.table.columns[2].name = 'port'), /port/],
+    ['column name not a string', (r) => (r.table.columns[2].name = ['note'] as never), /Malformed save request/],
+    ['column not an object', (r) => (r.table.columns[2] = 'note' as never), /Malformed save request/],
+    ['row not an object', (r) => (r.table.rows[0] = 'x' as never), /Malformed save request/],
+    ['displayName not a string', (r) => (r.meta.displayName = 5 as never), /Malformed save request/],
+    ['description too long', (r) => (r.meta.description = 'x'.repeat(1001)), /description.*1000/i],
+    ['displayName too long', (r) => (r.meta.displayName = 'x'.repeat(201)), /display name.*200/i],
   ];
   it.each(cases)('%s', async (_n, mutate, re) => {
     const { deps } = makeDeps();

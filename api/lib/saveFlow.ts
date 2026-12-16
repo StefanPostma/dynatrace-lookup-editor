@@ -3,7 +3,7 @@ import { backupDir, isEditablePath } from '../../shared/paths';
 import { backupsToPrune } from '../../shared/retention';
 import { buildParsePattern, isSupportedType, toJsonl } from '../../shared/serialize';
 import type { LookupMeta, LookupTable, QueryTypeBucket, SaveRequest, SaveResult } from '../../shared/types';
-import { duplicateKeys } from '../../shared/validate';
+import { descriptiveProblem, duplicateKeys } from '../../shared/validate';
 import {
   backupCurrent,
   currentLookupField,
@@ -37,11 +37,17 @@ export interface SaveDeps {
 const MAX_COLUMNS = 128;
 const MAX_LISTED_ROWS = 20;
 
+const isObject = (v: unknown): v is object => typeof v === 'object' && v !== null && !Array.isArray(v);
+
 function validate(req: SaveRequest): string | null {
   if (!req || typeof req !== 'object' || !req.table || !req.meta || typeof req.meta.lookupField !== 'string') {
     return 'Malformed save request';
   }
   if (!Array.isArray(req.table.columns) || !Array.isArray(req.table.rows)) return 'Malformed save request';
+  if (!req.table.columns.every((c) => isObject(c) && typeof c.name === 'string')) return 'Malformed save request';
+  if (!req.table.rows.every(isObject)) return 'Malformed save request';
+  const descriptive = descriptiveProblem(req.meta);
+  if (descriptive) return descriptive;
   if (typeof req.path !== 'string' || !isEditablePath(req.path)) return `Path is not an editable lookup path: ${String(req.path)}`;
   if (req.table.readOnlyReason) return `The table is read-only: ${req.table.readOnlyReason}`;
   const { columns, rows } = req.table;
