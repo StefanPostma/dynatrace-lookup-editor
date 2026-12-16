@@ -1,7 +1,7 @@
 import { loadBackupPreview } from '../loadBackup';
 import type { QueryRunner } from '../loadLookup';
 
-const BACKUP = '/lookups/_lookup_editor_backups/x/y/b20260101T000000000Z';
+const BACKUP = '/lookups/x/_lookup_editor_backups/y/b20260101T000000000Z';
 
 const runner = (files: unknown[], loaded: unknown[], missing = false): QueryRunner => ({
   run: async (dql: string) => {
@@ -17,9 +17,9 @@ describe('loadBackupPreview', () => {
     expect(await loadBackupPreview('/lookups/x', runner([], []))).toEqual({ status: 'invalid' });
   });
   it.each([
-    '/lookups/_lookup_editor_backups/a"b/b20260101T000000000Z',
-    '/lookups/_lookup_editor_backups/a b/b20260101T000000000Z',
-    '/lookups/_lookup_editor_backups/x/y/b20260101T000000000Z"',
+    '/lookups/x/_lookup_editor_backups/a"b/b20260101T000000000Z',
+    '/lookups/x/_lookup_editor_backups/a b/b20260101T000000000Z',
+    '/lookups/x/_lookup_editor_backups/y/b20260101T000000000Z"',
   ])('rejects an illegal path without running a query: %s', async (p) => {
     const run = jest.fn();
     expect(await loadBackupPreview(p, { run, isMissing: () => false })).toEqual({ status: 'invalid' });

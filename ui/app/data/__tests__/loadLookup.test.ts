@@ -69,7 +69,7 @@ describe('loadForEditing', () => {
     expect(res.meta).toBeNull();
     expect(res.table.rows).toEqual([{ ip: 'a' }]);
     expect(res.versionHash).toBeNull();
-    expect(res.readOnlyReason).toContain('/lookups/_lookup_editor_backups/team/ips/');
+    expect(res.readOnlyReason).toContain('/lookups/team/_lookup_editor_backups/ips/');
   });
 
   it('no permission on the lookup itself is still an error', async () => {

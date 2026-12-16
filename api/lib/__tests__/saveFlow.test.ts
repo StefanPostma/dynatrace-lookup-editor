@@ -262,7 +262,7 @@ describe('saveFlow: backup', () => {
     expect(res).toMatchObject({
       ok: false,
       code: 'NO_BACKUP_RIGHT',
-      message: expect.stringContaining('storage:files:write on /lookups/_lookup_editor_backups/'),
+      message: expect.stringContaining('storage:files:write on /lookups/team/_lookup_editor_backups/ips/'),
     });
     expect(deps.grail.uploadTable).toHaveBeenCalledTimes(1);
     expect(deps.grail.uploadTable.mock.calls[0][0]).toBe(backupPath(PATH, NOW));

@@ -3,7 +3,6 @@ import { isOrphanExpired } from '../../shared/retention';
 import { mergeMetaColumns } from '../../shared/serialize';
 import type { LookupMeta, SaveResult } from '../../shared/types';
 import {
-  BACKUP_ROOT_PREFIX,
   backupCurrent,
   backupTime,
   currentLookupField,
@@ -181,7 +180,7 @@ export async function restoreFlow(req: RestoreRequest, deps: LifecycleDeps): Pro
 class StopCleanup extends Error {}
 
 interface LookupScan {
-  /** All file names under /lookups/_lookup_editor_backups/. */
+  /** All backup and _meta files, in every folder's backup folder. */
   backupFiles: string[];
   /** Lookups that have a _meta but no longer exist. */
   absent: string[];
@@ -191,7 +190,7 @@ interface LookupScan {
 async function scanLookups(deps: LifecycleDeps): Promise<LookupScan> {
   const names = (await deps.grail.listFileInfos('/lookups/')).map((f) => f.path);
   const existing = new Set(names);
-  const backupFiles = names.filter((p) => p.startsWith(BACKUP_ROOT_PREFIX));
+  const backupFiles = names.filter((p) => originalPathFromBackup(p) !== null);
   const absent: string[] = [];
   for (const metaFile of backupFiles.filter((p) => p.endsWith('/_meta'))) {
     const path = originalPathFromBackup(metaFile);

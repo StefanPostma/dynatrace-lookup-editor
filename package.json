@@ -1,6 +1,6 @@
 {
   "name": "lookup-editor",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Edit Grail lookup files with backups and conflict detection",
   "scripts": {
     "build": "dt-app build --optimize --enable-code-splitting",

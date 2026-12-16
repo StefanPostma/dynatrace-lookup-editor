@@ -37,7 +37,7 @@ ALLOW storage:files:read, storage:files:write, storage:files:delete WHERE storag
 ```
 
 - Read is enough to browse and export.
-- Backups are stored in `/lookups/_lookup_editor_backups/`. If you grant access per folder, grant the same rights on the matching backup subfolder (for `/lookups/hr/` that is `/lookups/_lookup_editor_backups/hr/`). Do not grant the whole backup folder to users who may only see some lookups: backups contain the data.
+- Backups are stored next to the lookup, in a `_lookup_editor_backups` folder in the same folder: the backups of `/lookups/hr/staff` are in `/lookups/hr/_lookup_editor_backups/staff/`. A policy on `/lookups/hr/` therefore covers the backups too.
 
 ## Good to know
 
@@ -48,6 +48,10 @@ ALLOW storage:files:read, storage:files:write, storage:files:delete WHERE storag
 - **Cleanup:** backups of lookups deleted in the app are removed 30 days later, the next time someone opens the app. Backups of lookups deleted outside the app are kept until you remove them.
 - **Privacy:** backups are extra copies of the data. If lookups contain personal data, have the retention (10 versions, 30 days after deletion) confirmed by your data protection officer.
 - **CSV export** writes values exactly as stored; a spreadsheet may treat values starting with `=`, `+`, `-` or `@` as formulas.
+
+## Upgrading from 0.1.x
+
+Version 0.2.0 stores backups in each lookup's own folder instead of one central folder. Backups made by 0.1.x for lookups in a subfolder (`/lookups/_lookup_editor_backups/<folder>/...`) are no longer used; delete them by hand when you no longer need them.
 
 ## Development
 

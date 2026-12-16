@@ -1,19 +1,17 @@
 import { isClientRequestError } from '@dynatrace-sdk/client-query';
-import { backupPath, originalPathFromBackup } from '../../shared/paths';
+import { backupDir, backupPath, originalPathFromBackup } from '../../shared/paths';
 import { mergeMetaColumns } from '../../shared/serialize';
 import type { LookupMeta, LookupTable, SaveResult } from '../../shared/types';
 import type { FileInfo } from './grail';
 
 export type SaveFailure = Exclude<SaveResult, { ok: true }>;
 
-export const BACKUP_ROOT_PREFIX = '/lookups/_lookup_editor_backups/';
-
 export const reason = (e: unknown) => (e instanceof Error ? e.message : String(e));
 export const isForbidden = (e: unknown) => isClientRequestError(e) && e.response.status === 403;
 export const fail = (code: SaveFailure['code'], message: string): SaveFailure => ({ ok: false, code, message });
 
-const NO_BACKUP_RIGHT_MESSAGE =
-  'Saving needs a backup first, but you lack storage:files:write on /lookups/_lookup_editor_backups/. Nothing was changed.';
+const noBackupRightMessage = (path: string) =>
+  `Saving needs a backup first, but you lack storage:files:write on ${backupDir(path)}/. Nothing was changed.`;
 
 const STAMP = /\/b(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(\d{3})Z$/;
 
@@ -73,7 +71,7 @@ export async function backupCurrent(
   try {
     uploaded = await deps.grail.uploadTable(target, table, { lookupField }, false);
   } catch (e) {
-    if (isForbidden(e)) return fail('NO_BACKUP_RIGHT', NO_BACKUP_RIGHT_MESSAGE);
+    if (isForbidden(e)) return fail('NO_BACKUP_RIGHT', noBackupRightMessage(path));
     return fail('FAILED', `Backup failed, nothing was changed: ${reason(e)}`);
   }
   const discarded = uploaded?.discardedDuplicates ?? 0;

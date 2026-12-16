@@ -34,6 +34,8 @@ describe('isEditablePath', () => {
   });
   it('rejects backups and the reserved /lookups/dt/ prefix', () => {
     expect(isEditablePath('/lookups/_lookup_editor_backups/x/y')).toBe(false);
+    expect(isEditablePath('/lookups/team/_lookup_editor_backups/x')).toBe(false);
+    expect(isEditablePath('/lookups/a/b/_lookup_editor_backups/c/d')).toBe(false);
     expect(isEditablePath('/lookups/dt/feeds/x')).toBe(false);
     expect(isEditablePath('/lookups/dt')).toBe(false);
   });
@@ -56,11 +58,18 @@ describe('isEditablePath', () => {
 describe('backup paths', () => {
   const p = '/lookups/teams/owners';
   it('builds backup dir, backup path and meta path', () => {
-    expect(backupDir(p)).toBe('/lookups/_lookup_editor_backups/teams/owners');
+    // next to the lookup, in its own folder, so a policy on /lookups/teams/ also covers the backups
+    expect(backupDir(p)).toBe('/lookups/teams/_lookup_editor_backups/owners');
     expect(backupPath(p, new Date('2026-12-16T10:15:00.123Z'))).toBe(
-      '/lookups/_lookup_editor_backups/teams/owners/b20261216T101500123Z',
+      '/lookups/teams/_lookup_editor_backups/owners/b20261216T101500123Z',
     );
-    expect(metaPath(p)).toBe('/lookups/_lookup_editor_backups/teams/owners/_meta');
+    expect(metaPath(p)).toBe('/lookups/teams/_lookup_editor_backups/owners/_meta');
+  });
+  it('places backups of lookups directly under /lookups/ and of nested lookups in their own folder', () => {
+    expect(backupDir('/lookups/owners')).toBe('/lookups/_lookup_editor_backups/owners');
+    expect(backupDir('/lookups/a/b/c')).toBe('/lookups/a/b/_lookup_editor_backups/c');
+    expect(originalPathFromBackup('/lookups/_lookup_editor_backups/owners/_meta')).toBe('/lookups/owners');
+    expect(originalPathFromBackup('/lookups/a/b/_lookup_editor_backups/c/b20261216T101500123Z')).toBe('/lookups/a/b/c');
   });
   it('inverts backup and meta paths', () => {
     expect(originalPathFromBackup(backupPath(p, new Date('2026-12-16T10:15:00.123Z')))).toBe(p);
@@ -68,6 +77,9 @@ describe('backup paths', () => {
   });
   it('returns null for non-backup paths', () => {
     expect(originalPathFromBackup('/lookups/teams/owners')).toBeNull();
-    expect(originalPathFromBackup('/lookups/_lookup_editor_backups/teams/owners/other')).toBeNull();
+    expect(originalPathFromBackup('/lookups/teams/_lookup_editor_backups/owners/other')).toBeNull();
+    // the old central layout (one level too deep) is not recognised
+    expect(originalPathFromBackup('/lookups/_lookup_editor_backups/teams/owners/_meta')).toBeNull();
+    expect(originalPathFromBackup('/lookups/teams/_lookup_editor_backups/_meta')).toBeNull();
   });
 });
