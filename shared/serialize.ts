@@ -16,6 +16,11 @@ function setOwn(row: Row, name: string, value: Cell): void {
 
 const SUPPORTED: ReadonlySet<string> = new Set(['string', 'long', 'double', 'boolean', 'timestamp']);
 
+/** True for the column types the editor can read and write. */
+export function isSupportedType(type: unknown): type is ColumnType {
+  return typeof type === 'string' && SUPPORTED.has(type);
+}
+
 class Unsupported extends Error {}
 
 const INT64_MIN = -(2n ** 63n);

@@ -1,8 +1,8 @@
 import { versionHash } from '../../shared/hash';
 import { backupDir, isEditablePath } from '../../shared/paths';
 import { backupsToPrune } from '../../shared/retention';
-import { buildParsePattern, toJsonl } from '../../shared/serialize';
-import type { ColumnType, LookupMeta, LookupTable, QueryTypeBucket, SaveRequest, SaveResult } from '../../shared/types';
+import { buildParsePattern, isSupportedType, toJsonl } from '../../shared/serialize';
+import type { LookupMeta, LookupTable, QueryTypeBucket, SaveRequest, SaveResult } from '../../shared/types';
 import { duplicateKeys } from '../../shared/validate';
 import {
   backupCurrent,
@@ -36,7 +36,6 @@ export interface SaveDeps {
 
 const MAX_COLUMNS = 128;
 const MAX_LISTED_ROWS = 20;
-const SUPPORTED: ReadonlySet<string> = new Set<ColumnType>(['string', 'long', 'double', 'boolean', 'timestamp']);
 
 function validate(req: SaveRequest): string | null {
   if (!req || typeof req !== 'object' || !req.table || !req.meta || typeof req.meta.lookupField !== 'string') {
@@ -49,7 +48,7 @@ function validate(req: SaveRequest): string | null {
   if (columns.length > MAX_COLUMNS) return `A lookup can have at most ${MAX_COLUMNS} columns (has ${columns.length})`;
   const names = new Set<string>();
   for (const c of columns) {
-    if (!SUPPORTED.has(c.type)) return `Column "${c.name}" has unsupported type ${String(c.type)}`;
+    if (!isSupportedType(c.type)) return `Column "${c.name}" has unsupported type ${String(c.type)}`;
     if (names.has(c.name)) return `Duplicate column name "${c.name}"`;
     names.add(c.name);
   }

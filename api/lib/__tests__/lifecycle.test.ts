@@ -339,6 +339,18 @@ describe('restoreFlow', () => {
     expect(deps.grail.uploadTable).toHaveBeenLastCalledWith(PATH, expect.anything(), { lookupField: 'ip' }, false);
   });
 
+  it('the backup file lookup_field wins over the _meta lookupField (a tampered _meta cannot change the key)', async () => {
+    const world = liveWorld();
+    world.files.delete(PATH);
+    world.files.set(B1, { columns: current().columns, rows: [{ ip: '10.0.0.9', port: '80' }] });
+    world.metas.set(PATH, { lookupField: 'port', deletedAt: '2026-12-01T00:00:00.000Z' });
+    world.infos = [{ path: B1, lookupField: 'ip' }];
+    const { deps } = makeDeps(world);
+    const res = await restoreFlow({ path: PATH, backupPath: B1, expectedHash: null }, deps);
+    expect(res).toMatchObject({ ok: true });
+    expect(deps.grail.uploadTable).toHaveBeenLastCalledWith(PATH, expect.anything(), { lookupField: 'ip' }, false);
+  });
+
   it('meta lookupField missing from the backup and no backup lookup_field -> INVALID', async () => {
     const world = liveWorld();
     world.files.delete(PATH);

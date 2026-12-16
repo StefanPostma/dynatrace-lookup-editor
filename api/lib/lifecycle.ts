@@ -151,11 +151,13 @@ async function runRestore(req: RestoreRequest, deps: LifecycleDeps): Promise<Sav
   const meta = await deps.meta.readMeta(path);
   const table = mergeMetaColumns(backupTable, meta?.columns);
 
-  // The meta lookupField wins, unless that column is not in this (older) backup itself; then use the backup's own.
-  // Checked against the unmerged backup: the merge adds meta columns as all-null, which would make any key "present".
-  let lookupField =
-    meta?.lookupField && backupTable.columns.some((c) => c.name === meta.lookupField) ? meta.lookupField : undefined;
-  lookupField ??= currentLookupField(await deps.grail.fileInfo(backupPath), null);
+  // The backup file's own lookup_field wins: it was set by the app when the backup was written. _meta is a
+  // separate file that can be changed independently, so it is only a fallback, and only for a column that is
+  // in this backup itself (checked against the unmerged backup: the merge adds meta columns as all-null).
+  let lookupField = currentLookupField(await deps.grail.fileInfo(backupPath), null);
+  if (!lookupField && meta?.lookupField && backupTable.columns.some((c) => c.name === meta.lookupField)) {
+    lookupField = meta.lookupField;
+  }
   if (!lookupField) return fail('INVALID', `The lookup field of backup ${backupPath} is unknown`);
 
   const restoredMeta: LookupMeta = { lookupField };
