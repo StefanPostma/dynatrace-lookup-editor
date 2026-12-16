@@ -46,6 +46,17 @@ export function editorBusy(state: { saving: boolean; loading: boolean }): boolea
   return state.saving || state.loading;
 }
 
+/** Display name and description of a lookup, as stored on the file. */
+export interface Descriptive {
+  displayName?: string;
+  description?: string;
+}
+
+/** True when the display name or description differs; a missing value equals an empty one. */
+export function descriptiveChanged(a: Descriptive, b: Descriptive): boolean {
+  return (a.displayName ?? '') !== (b.displayName ?? '') || (a.description ?? '') !== (b.description ?? '');
+}
+
 export function resolveDescriptive(
   meta: LookupMeta | null,
   file: FileInfo | null,

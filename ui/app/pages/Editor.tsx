@@ -10,6 +10,7 @@ import { Link, Paragraph } from '@dynatrace/strato-components/typography';
 import { toCsv } from '../../../shared/csv';
 import type { Column, ColumnType, LookupMeta, SaveErrorCode, SaveRequest, SaveResult } from '../../../shared/types';
 import { ColumnDialog, type ColumnDialogMode } from '../components/ColumnDialog';
+import { DetailsDialog } from '../components/DetailsDialog';
 import { EditableGrid } from '../components/EditableGrid';
 import { MultilineDialog } from '../components/MultilineDialog';
 import { commitText, dialogResult } from '../data/multiline';
@@ -44,10 +45,12 @@ import {
   afterSave,
   buildSaveMeta,
   checkBeforeSave,
+  descriptiveChanged,
   editorBusy,
   resolveDescriptive,
   resolveLookupField,
   saveErrorTitle,
+  type Descriptive,
 } from '../data/saveLogic';
 import { useLookup } from '../data/useLookup';
 import type { NewLookupDraft } from '../components/NewLookupDialog';
@@ -59,7 +62,9 @@ interface Session {
   model: EditorModel;
   meta: LookupMeta | null;
   lookupField: string | null;
-  descriptive: { displayName?: string; description?: string };
+  descriptive: Descriptive;
+  /** Display name and description as last loaded or saved; dirty tracking compares against it. */
+  savedDescriptive: Descriptive;
   /** versionHash of the baseline; null for a new lookup or an incomplete load. */
   versionHash: string | null;
   readOnlyReason?: string;
@@ -83,6 +88,7 @@ function sessionFromDraft(draft: NewLookupDraft): Session {
     meta: null,
     lookupField: draft.lookupField,
     descriptive: { displayName: draft.displayName || undefined, description: draft.description || undefined },
+    savedDescriptive: {},
     versionHash: null,
     isNew: true,
   };
@@ -146,6 +152,7 @@ export function Editor({ path, initialNew }: { path: string; initialNew: NewLook
   const [columnDialog, setColumnDialog] = useState<ColumnDialogMode | null>(null);
   const [askKey, setAskKey] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [editDetails, setEditDetails] = useState(false);
   const allowLeave = useRef(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -154,12 +161,14 @@ export function Editor({ path, initialNew }: { path: string; initialNew: NewLook
     if (load.state !== 'done' || load.result.status !== 'ok') return;
     const r = load.result;
     const model = modelFromTable(r.table);
+    const descriptive = resolveDescriptive(r.meta, r.file);
     setSession({
       baseline: model,
       model,
       meta: r.meta,
       lookupField: resolveLookupField(r.meta, r.file),
-      descriptive: resolveDescriptive(r.meta, r.file),
+      descriptive,
+      savedDescriptive: descriptive,
       versionHash: r.versionHash,
       readOnlyReason: r.readOnlyReason,
       isNew: false,
@@ -181,7 +190,12 @@ export function Editor({ path, initialNew }: { path: string; initialNew: NewLook
   const busy = editorBusy({ saving, loading: initialNew === null && load.state === 'loading' });
   const locked = readOnly || busy;
   const changed = useMemo(() => (session ? changedCells(session.baseline, session.model) : new Set<string>()), [session]);
-  const dirty = !!session && (session.isNew || drafts.size > 0 || hasChanges(session.baseline, session.model));
+  const dirty =
+    !!session &&
+    (session.isNew ||
+      drafts.size > 0 ||
+      hasChanges(session.baseline, session.model) ||
+      descriptiveChanged(session.savedDescriptive, session.descriptive));
 
   // Unsaved-changes guard: route changes and browser unload.
   const blocker = useBlocker(
@@ -317,7 +331,8 @@ export function Editor({ path, initialNew }: { path: string; initialNew: NewLook
       return;
     }
     const table = modelToTable(committed.model);
-    const meta = buildSaveMeta(lookupField, session.descriptive);
+    const savedDescriptive = session.descriptive;
+    const meta = buildSaveMeta(lookupField, savedDescriptive);
     const request: SaveRequest = { path, table, meta, expectedHash: session.isNew ? null : session.versionHash };
     const problem = checkBeforeSave(request);
     if (problem) {
@@ -350,6 +365,7 @@ export function Editor({ path, initialNew }: { path: string; initialNew: NewLook
         ? {
             ...s,
             baseline: savedModel,
+            savedDescriptive,
             versionHash: next.versionHash,
             lookupField,
             meta: { ...meta, columns: table.columns },
@@ -471,6 +487,9 @@ export function Editor({ path, initialNew }: { path: string; initialNew: NewLook
       </TitleBar>
 
       <Flex gap={8} flexWrap="wrap">
+        <Button disabled={locked} onClick={() => setEditDetails(true)}>
+          Edit details
+        </Button>
         <Button disabled={locked} onClick={onAddRow}>
           Add row
         </Button>
@@ -608,6 +627,17 @@ export function Editor({ path, initialNew }: { path: string; initialNew: NewLook
             days.{dirty ? ' Your unsaved changes are lost.' : ''}
           </Paragraph>
         </Modal>
+      )}
+
+      {editDetails && (
+        <DetailsDialog
+          initial={session.descriptive}
+          onCancel={() => setEditDetails(false)}
+          onApply={(descriptive) => {
+            setEditDetails(false);
+            setSession((s) => (s ? { ...s, descriptive } : s));
+          }}
+        />
       )}
 
       {blocker.state === 'blocked' && (

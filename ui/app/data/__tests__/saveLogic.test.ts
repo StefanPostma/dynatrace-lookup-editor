@@ -3,6 +3,7 @@ import {
   MAX_SAVE_BYTES,
   afterSave,
   buildSaveMeta,
+  descriptiveChanged,
   checkBeforeSave,
   editorBusy,
   saveRequestByteSize,
@@ -133,5 +134,17 @@ describe('saveErrorTitle', () => {
     for (const c of ['CONFLICT', 'EXISTS', 'NO_BACKUP_RIGHT', 'INVALID', 'DUPLICATE_KEYS', 'TYPE_MISMATCH', 'FAILED'] as const) {
       expect(saveErrorTitle(c)).toMatch(/\w/);
     }
+  });
+});
+
+describe('descriptiveChanged', () => {
+  it('is false for equal values, treating missing and empty the same', () => {
+    expect(descriptiveChanged({ displayName: 'A', description: 'B' }, { displayName: 'A', description: 'B' })).toBe(false);
+    expect(descriptiveChanged({}, { description: '' })).toBe(false);
+  });
+  it('is true when the description or display name differs, or is cleared', () => {
+    expect(descriptiveChanged({ description: 'old' }, { description: 'new' })).toBe(true);
+    expect(descriptiveChanged({ displayName: 'A' }, { displayName: 'B' })).toBe(true);
+    expect(descriptiveChanged({ description: 'old' }, {})).toBe(true);
   });
 });
