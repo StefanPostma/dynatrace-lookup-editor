@@ -4,7 +4,7 @@ import { loadForEditing, type LoadedLookup, type QueryRunner } from './loadLooku
 
 const runner: QueryRunner = { run: runQuery, isMissing: isUnknownFileError };
 
-export type LookupLoadState =
+type LookupLoadState =
   | { state: 'loading' }
   | { state: 'error'; message: string }
   | { state: 'done'; result: LoadedLookup };

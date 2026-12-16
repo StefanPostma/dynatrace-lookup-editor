@@ -161,7 +161,7 @@ const EditableCell = memo(function EditableCell({
   );
 });
 
-export interface EditableGridProps {
+interface EditableGridProps {
   columns: Column[];
   rows: EditorRow[];
   lookupField: string | null;

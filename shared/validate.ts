@@ -13,7 +13,7 @@ export function descriptiveProblem(meta: Pick<LookupMeta, 'displayName' | 'descr
   return null;
 }
 
-export type CellResult = { ok: true; value: Cell } | { ok: false; error: string };
+type CellResult = { ok: true; value: Cell } | { ok: false; error: string };
 
 const DOUBLE = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));

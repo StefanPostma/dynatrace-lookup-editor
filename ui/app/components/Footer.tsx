@@ -2,8 +2,8 @@ import React from 'react';
 import { Flex } from '@dynatrace/strato-components/layouts';
 import { Link, Text } from '@dynatrace/strato-components/typography';
 
-export const QUADERO_URL = 'https://quadero.com';
-export const QUADERO_CONTACT_URL = 'https://quadero.com/contact/';
+const QUADERO_URL = 'https://quadero.com';
+const QUADERO_CONTACT_URL = 'https://quadero.com/contact/';
 
 /** Provider notice shown at the bottom of every page. */
 export const Footer = () => {

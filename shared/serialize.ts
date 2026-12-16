@@ -44,7 +44,7 @@ export function normalizeLong(v: unknown): string {
   throw new Unsupported(`invalid long value ${JSON.stringify(v)}`);
 }
 
-export function normalizeDouble(v: unknown): number {
+function normalizeDouble(v: unknown): number {
   const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
   if (!Number.isFinite(n)) throw new Unsupported(`non-finite double value ${String(v)}`);
   return n;

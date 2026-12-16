@@ -25,7 +25,7 @@ export interface NewLookupDraft {
   description: string;
 }
 
-export interface NewLookupDialogProps {
+interface NewLookupDialogProps {
   onDismiss: () => void;
   onCreate: (draft: NewLookupDraft) => void;
 }

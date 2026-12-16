@@ -14,7 +14,7 @@ import {
 } from './backups';
 import { currentHashOrFail, saveFlow, verifyUnchanged, type SaveDeps } from './saveFlow';
 
-export type LifecycleDeps = SaveDeps;
+type LifecycleDeps = SaveDeps;
 
 export interface DeleteRequest {
   path: string;
@@ -42,7 +42,7 @@ export interface BackupItem {
   at: string;
 }
 
-export interface DeletedLookupItem {
+interface DeletedLookupItem {
   path: string;
   /** null: the lookup is gone but was not deleted through the app; its backups are not removed automatically. */
   deletedAt: string | null;

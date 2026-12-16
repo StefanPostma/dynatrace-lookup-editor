@@ -15,7 +15,7 @@ export interface DeletedItem {
 
 type ListResponse<T> = { ok: true; items: T[] } | { ok: false; message: string };
 
-export type BackupsState<T> =
+type BackupsState<T> =
   | { state: 'loading' }
   | { state: 'error'; message: string }
   | { state: 'done'; items: T[] };

@@ -10,7 +10,7 @@ import { COLUMN_TYPES } from '../data/newLookup';
 
 export type ColumnDialogMode = 'add' | 'rename' | 'delete';
 
-export interface ColumnDialogProps {
+interface ColumnDialogProps {
   mode: ColumnDialogMode;
   columns: Column[];
   lookupField: string | null;

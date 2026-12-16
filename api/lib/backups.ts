@@ -12,7 +12,7 @@ export const reason = (e: unknown) => (e instanceof Error ? e.message : String(e
 export const isForbidden = (e: unknown) => isClientRequestError(e) && e.response.status === 403;
 export const fail = (code: SaveFailure['code'], message: string): SaveFailure => ({ ok: false, code, message });
 
-export const NO_BACKUP_RIGHT_MESSAGE =
+const NO_BACKUP_RIGHT_MESSAGE =
   'Saving needs a backup first, but you lack storage:files:write on /lookups/_lookup_editor_backups/. Nothing was changed.';
 
 const STAMP = /\/b(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(\d{3})Z$/;
@@ -46,7 +46,7 @@ export interface UploadResult {
   records?: number;
 }
 
-export interface BackupDeps {
+interface BackupDeps {
   grail: {
     uploadTable(path: string, table: LookupTable, meta: LookupMeta, overwrite: boolean): Promise<UploadResult>;
   };

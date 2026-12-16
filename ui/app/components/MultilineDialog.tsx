@@ -4,7 +4,7 @@ import { Flex } from '@dynatrace/strato-components/layouts';
 import { Button } from '@dynatrace/strato-components/buttons';
 import { FormField, Label, TextArea } from '@dynatrace/strato-components/forms';
 
-export interface MultilineDialogProps {
+interface MultilineDialogProps {
   column: string;
   /** Initial text; line breaks are kept. */
   initialText: string;

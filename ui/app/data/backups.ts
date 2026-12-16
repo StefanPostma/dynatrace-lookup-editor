@@ -45,7 +45,7 @@ export function restoreFailureText(code: SaveErrorCode, message: string): string
   }
 }
 
-export type RestoreOutcome =
+type RestoreOutcome =
   | { kind: 'restored'; warnings: string[] }
   | { kind: 'error'; code: SaveErrorCode; message: string; reload: boolean };
 

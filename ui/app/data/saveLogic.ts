@@ -78,7 +78,7 @@ export function buildSaveMeta(lookupField: string, d: { displayName?: string; de
   return meta;
 }
 
-export type AfterSave =
+type AfterSave =
   | { kind: 'saved'; versionHash: string; warnings: string[] }
   | { kind: 'reload'; warnings: string[] }
   | { kind: 'error'; code: SaveErrorCode; message: string };

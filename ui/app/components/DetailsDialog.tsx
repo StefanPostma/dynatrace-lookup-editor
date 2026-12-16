@@ -7,7 +7,7 @@ import { Paragraph } from '@dynatrace/strato-components/typography';
 import { MAX_DESCRIPTION, MAX_DISPLAY_NAME } from '../../../shared/validate';
 import type { Descriptive } from '../data/saveLogic';
 
-export interface DetailsDialogProps {
+interface DetailsDialogProps {
   initial: Descriptive;
   onCancel: () => void;
   /** Called with the trimmed values; an empty field is left out. */

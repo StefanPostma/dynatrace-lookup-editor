@@ -3,7 +3,7 @@ import { cancelDraft, type Drafts } from './cellDrafts';
 import { setCell, type EditorModel } from './editorModel';
 
 const LINE_BREAK = /\r\n|\r|\n/g;
-export const LINE_BREAK_MARKER = '⏎';
+const LINE_BREAK_MARKER = '⏎';
 
 export function isMultiline(value: Cell | undefined): boolean {
   return typeof value === 'string' && /[\r\n]/.test(value);
