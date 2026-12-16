@@ -49,6 +49,14 @@ export function isUnknownFileError(e: unknown): boolean {
   return body?.error?.message === 'UNKNOWN_TABULAR_FILE' || body?.error?.details?.errorType === 'UNKNOWN_TABULAR_FILE';
 }
 
+/** True when Grail refuses `load` because the user may not read that file (IAM policy). */
+export function isNoFilePermissionError(e: unknown): boolean {
+  if (!isClientRequestError(e)) return false;
+  const body = e.body as { error?: { message?: string; details?: { errorType?: string } } } | undefined;
+  const marker = 'NO_PERMISSIONS_FOR_TABULAR_FILE';
+  return body?.error?.message === marker || body?.error?.details?.errorType === marker;
+}
+
 /** Maps a `fetch dt.system.files` record; `records` (long) arrives as a string. */
 export function fileInfoFromRecord(r: Record<string, unknown>): FileInfo {
   const str = (v: unknown) => (typeof v === 'string' ? v : null);

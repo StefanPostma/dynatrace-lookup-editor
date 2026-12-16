@@ -9,6 +9,7 @@ const out = (records: unknown[], types: unknown[] = [], notifications: unknown[]
   ({ records, types, notifications }) as QueryOutput;
 const types = [{ indexRange: [0, 1], mappings: { ip: { type: 'string' } } }];
 const missing = Object.assign(new Error('missing'), { missing: true });
+const forbidden = Object.assign(new Error('forbidden'), { forbidden: true });
 
 function runner(answers: Record<string, QueryOutput | Error>) {
   const calls: string[] = [];
@@ -19,7 +20,12 @@ function runner(answers: Record<string, QueryOutput | Error>) {
     const a = answers[key];
     return a instanceof Error ? Promise.reject(a) : Promise.resolve(a);
   };
-  return { run, calls, isMissing: (e: unknown) => (e as { missing?: boolean }).missing === true };
+  return {
+    run,
+    calls,
+    isMissing: (e: unknown) => (e as { missing?: boolean }).missing === true,
+    isForbidden: (e: unknown) => (e as { forbidden?: boolean }).forbidden === true,
+  };
 }
 
 describe('loadForEditing', () => {
@@ -50,6 +56,25 @@ describe('loadForEditing', () => {
     });
     const res = await loadForEditing(PATH, r);
     expect(res.status === 'ok' && res.meta).toBeNull();
+  });
+
+  it('no permission on the backup folder -> opens read-only without meta, with the folder in the reason', async () => {
+    const r = runner({
+      'dt.system.files': out([{ name: PATH, lookup_field: 'ip', records: '1' }]),
+      [`load "${metaPath(PATH)}"`]: forbidden,
+      [`load "${PATH}"`]: out([{ ip: 'a' }], types),
+    });
+    const res = await loadForEditing(PATH, r);
+    if (res.status !== 'ok') throw new Error(res.status);
+    expect(res.meta).toBeNull();
+    expect(res.table.rows).toEqual([{ ip: 'a' }]);
+    expect(res.versionHash).toBeNull();
+    expect(res.readOnlyReason).toContain('/lookups/_lookup_editor_backups/team/ips/');
+  });
+
+  it('no permission on the lookup itself is still an error', async () => {
+    const r = runner({ 'dt.system.files': out([]), [`load "${PATH}"`]: forbidden });
+    await expect(loadForEditing(PATH, r)).rejects.toThrow('forbidden');
   });
 
   it('lookup missing -> missing', async () => {

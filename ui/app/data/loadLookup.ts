@@ -1,7 +1,7 @@
 import { assertCompleteResult } from '../../../shared/complete';
 import { versionHash } from '../../../shared/hash';
 import { metaFromRow } from '../../../shared/meta';
-import { isEditablePath, metaPath } from '../../../shared/paths';
+import { backupDir, isEditablePath, metaPath } from '../../../shared/paths';
 import { fileInfoFromRecord, type FileInfo, type QueryOutput } from '../../../shared/query';
 import { mergeMetaColumns, tableFromQueryResult } from '../../../shared/serialize';
 import type { LookupMeta, LookupTable, Row } from '../../../shared/types';
@@ -10,6 +10,8 @@ export interface QueryRunner {
   run(dql: string): Promise<QueryOutput>;
   /** True when the error means the loaded file does not exist. */
   isMissing(e: unknown): boolean;
+  /** True when the error means the user may not read the loaded file. */
+  isForbidden?(e: unknown): boolean;
 }
 
 export type LoadedLookup =
@@ -50,7 +52,19 @@ export async function loadForEditing(path: string, q: QueryRunner): Promise<Load
   const loaded = await loadOrNull(path, q);
   if (loaded === null) return { status: 'missing' };
 
-  const metaResult = await loadOrNull(metaPath(path), q);
+  // _meta lives in the backup folder. Without read access there the lookup still opens, read-only:
+  // a save needs that folder for its backup anyway.
+  let metaResult: QueryOutput | null;
+  try {
+    metaResult = await loadOrNull(metaPath(path), q);
+  } catch (e) {
+    if (!q.isForbidden?.(e)) throw e;
+    const raw = tableFromQueryResult(loaded.records, loaded.types);
+    const reason =
+      `You have no access to the backup folder of this lookup (${backupDir(path)}/), so it opens read-only. ` +
+      'To edit it, ask your Dynatrace administrator for read, write and delete permission on that folder.';
+    return { status: 'ok', table: raw, meta: null, file, versionHash: null, readOnlyReason: reason };
+  }
   const metaRow = (metaResult?.records as Row[] | undefined)?.find((r) => r?.key === 'meta');
   const meta = metaFromRow(metaRow);
 

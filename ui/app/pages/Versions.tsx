@@ -9,7 +9,7 @@ import { DataTable, DataTableDefaultCell, type DataTableColumnDef } from '@dynat
 import { Heading, Link, Paragraph } from '@dynatrace/strato-components/typography';
 import { toCsv } from '../../../shared/csv';
 import { isEditablePath } from '../../../shared/paths';
-import { isUnknownFileError, runQuery } from '../../../shared/query';
+import { isNoFilePermissionError, isUnknownFileError, runQuery } from '../../../shared/query';
 import type { SaveResult } from '../../../shared/types';
 import { EditableGrid } from '../components/EditableGrid';
 import { formatLocalTime, restoreOutcome } from '../data/backups';
@@ -21,7 +21,7 @@ import { loadForEditing, type LoadedLookup } from '../data/loadLookup';
 import { useBackups, type BackupItem } from '../data/useBackups';
 import { AccentButton } from '../components/AccentButton';
 
-const runner = { run: runQuery, isMissing: isUnknownFileError };
+const runner = { run: runQuery, isMissing: isUnknownFileError, isForbidden: isNoFilePermissionError };
 const noop = () => undefined;
 const NO_CHANGES = new Set<string>();
 const NO_DRAFTS = new Map();

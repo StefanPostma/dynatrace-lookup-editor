@@ -1,5 +1,5 @@
 import { ClientRequestError } from '@dynatrace-sdk/shared-errors';
-import { fileInfoFromRecord, isUnknownFileError } from '../query';
+import { fileInfoFromRecord, isNoFilePermissionError, isUnknownFileError } from '../query';
 
 describe('fileInfoFromRecord', () => {
   it('maps dt.system.files fields and parses records sent as string', () => {
@@ -37,5 +37,25 @@ describe('isUnknownFileError', () => {
     expect(isUnknownFileError(err(400, 'SYNTAX_ERROR'))).toBe(false);
     expect(isUnknownFileError(err(500, 'UNKNOWN_TABULAR_FILE'))).toBe(false);
     expect(isUnknownFileError(new Error('UNKNOWN_TABULAR_FILE'))).toBe(false);
+  });
+});
+
+describe('isNoFilePermissionError', () => {
+  const err = (status: number, message: string, errorType?: string) =>
+    new ClientRequestError(
+      'ErrorEnvelopeError',
+      { status } as never,
+      { error: { code: status, message, details: errorType ? { errorType } : undefined } },
+      message,
+    );
+
+  it('detects NO_PERMISSIONS_FOR_TABULAR_FILE by message or errorType, whatever the status', () => {
+    expect(isNoFilePermissionError(err(400, 'x', 'NO_PERMISSIONS_FOR_TABULAR_FILE'))).toBe(true);
+    expect(isNoFilePermissionError(err(403, 'NO_PERMISSIONS_FOR_TABULAR_FILE'))).toBe(true);
+  });
+
+  it('rejects other errors', () => {
+    expect(isNoFilePermissionError(err(400, 'UNKNOWN_TABULAR_FILE'))).toBe(false);
+    expect(isNoFilePermissionError(new Error('NO_PERMISSIONS_FOR_TABULAR_FILE'))).toBe(false);
   });
 });

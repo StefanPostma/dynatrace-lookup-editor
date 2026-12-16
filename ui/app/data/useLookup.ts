@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { isUnknownFileError, runQuery } from '../../../shared/query';
+import { isNoFilePermissionError, isUnknownFileError, runQuery } from '../../../shared/query';
 import { loadForEditing, type LoadedLookup, type QueryRunner } from './loadLookup';
 
-const runner: QueryRunner = { run: runQuery, isMissing: isUnknownFileError };
+const runner: QueryRunner = { run: runQuery, isMissing: isUnknownFileError, isForbidden: isNoFilePermissionError };
 
 type LookupLoadState =
   | { state: 'loading' }
