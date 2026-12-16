@@ -55,6 +55,7 @@ import {
 import { useLookup } from '../data/useLookup';
 import type { NewLookupDraft } from '../components/NewLookupDialog';
 import type { EditorLocationState } from './Overview';
+import { AccentButton } from '../components/AccentButton';
 
 interface Session {
   /** The version last loaded or saved; dirty tracking compares against it. */
@@ -105,9 +106,9 @@ function KeyColumnDialog(props: { columns: Column[]; onCancel: () => void; onCon
       footer={
         <Flex justifyContent="flex-end" gap={8}>
           <Button onClick={props.onCancel}>Cancel</Button>
-          <Button variant="accent" color="primary" className="quadero-accent-button" disabled={!field} onClick={() => field && props.onConfirm(field)}>
+          <AccentButton disabled={!field} onClick={() => field && props.onConfirm(field)}>
             Save with this key
-          </Button>
+          </AccentButton>
         </Flex>
       }
     >
@@ -479,9 +480,9 @@ export function Editor({ path, initialNew }: { path: string; initialNew: NewLook
                 Delete
               </Button>
             )}
-            <Button variant="accent" color="primary" className="quadero-accent-button" loading={saving} disabled={locked || !dirty} onClick={onSave}>
+            <AccentButton loading={saving} disabled={locked || !dirty} onClick={onSave}>
               Save
-            </Button>
+            </AccentButton>
           </Flex>
         </TitleBar.Action>
       </TitleBar>

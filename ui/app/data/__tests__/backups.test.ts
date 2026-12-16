@@ -1,10 +1,10 @@
+import { RETENTION_DAYS } from '../../../../shared/retention';
 import {
   formatLocalTime,
   newestBackup,
   removalDate,
   restoreFailureText,
   restoreOutcome,
-  RETENTION_DAYS,
 } from '../backups';
 
 describe('formatLocalTime', () => {

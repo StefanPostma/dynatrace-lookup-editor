@@ -1,7 +1,5 @@
+import { RETENTION_DAYS } from '../../../shared/retention';
 import type { SaveErrorCode, SaveResult } from '../../../shared/types';
-
-/** Backups of a deleted lookup are removed this many days after deletion. */
-export const RETENTION_DAYS = 30;
 
 /** ISO timestamp in the user's local time zone (or the given one, for tests). */
 export function formatLocalTime(iso: string, timeZone?: string): string {
@@ -10,7 +8,7 @@ export function formatLocalTime(iso: string, timeZone?: string): string {
   return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'medium', hourCycle: 'h23', timeZone }).format(d);
 }
 
-/** deletedAt + 30 days as ISO string; null when deletedAt is not a date. */
+/** deletedAt + RETENTION_DAYS as ISO string; null when deletedAt is not a date. */
 export function removalDate(deletedAt: string): string | null {
   const d = new Date(deletedAt);
   if (Number.isNaN(d.getTime())) return null;

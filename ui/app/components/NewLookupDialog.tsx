@@ -16,6 +16,7 @@ import type { Column, LookupTable } from "../../../shared/types";
 import { importCsv, readCsvFile } from "../data/importCsv";
 import { MAX_DESCRIPTION, MAX_DISPLAY_NAME } from "../../../shared/validate";
 import { parseColumnSpec, validateNewLookup } from "../data/newLookup";
+import { AccentButton } from "./AccentButton";
 
 export interface NewLookupDraft {
   path: string;
@@ -110,9 +111,9 @@ export function NewLookupDialog({ onDismiss, onCreate }: NewLookupDialogProps) {
       footer={
         <Flex justifyContent="flex-end" gap={8}>
           <Button onClick={onDismiss}>Cancel</Button>
-          <Button variant="accent" color="primary" className="quadero-accent-button" onClick={create}>
+          <AccentButton onClick={create}>
             Create
-          </Button>
+          </AccentButton>
         </Flex>
       }
     >

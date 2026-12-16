@@ -3,6 +3,7 @@ import { Modal } from '@dynatrace/strato-components/overlays';
 import { Flex } from '@dynatrace/strato-components/layouts';
 import { Button } from '@dynatrace/strato-components/buttons';
 import { FormField, Label, TextArea } from '@dynatrace/strato-components/forms';
+import { AccentButton } from './AccentButton';
 
 interface MultilineDialogProps {
   column: string;
@@ -27,9 +28,9 @@ export function MultilineDialog({ column, initialText, readOnly, onCancel, onSav
         <Flex justifyContent="flex-end" gap={8}>
           <Button onClick={onCancel}>{readOnly ? 'Close' : 'Cancel'}</Button>
           {!readOnly && (
-            <Button variant="accent" color="primary" className="quadero-accent-button" onClick={() => onSave(text)}>
+            <AccentButton onClick={() => onSave(text)}>
               Apply
-            </Button>
+            </AccentButton>
           )}
         </Flex>
       }

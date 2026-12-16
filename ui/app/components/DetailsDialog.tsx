@@ -6,6 +6,7 @@ import { FormField, Label, TextInput } from '@dynatrace/strato-components/forms'
 import { Paragraph } from '@dynatrace/strato-components/typography';
 import { MAX_DESCRIPTION, MAX_DISPLAY_NAME } from '../../../shared/validate';
 import type { Descriptive } from '../data/saveLogic';
+import { AccentButton } from './AccentButton';
 
 interface DetailsDialogProps {
   initial: Descriptive;
@@ -33,9 +34,9 @@ export function DetailsDialog({ initial, onCancel, onApply }: DetailsDialogProps
       footer={
         <Flex justifyContent="flex-end" gap={8}>
           <Button onClick={onCancel}>Cancel</Button>
-          <Button variant="accent" color="primary" className="quadero-accent-button" onClick={apply}>
+          <AccentButton onClick={apply}>
             Apply
-          </Button>
+          </AccentButton>
         </Flex>
       }
     >

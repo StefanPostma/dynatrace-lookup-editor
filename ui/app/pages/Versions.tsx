@@ -19,6 +19,7 @@ import { modelFromTable, modelToTable } from '../data/editorModel';
 import { loadBackupPreview, type LoadedBackup } from '../data/loadBackup';
 import { loadForEditing, type LoadedLookup } from '../data/loadLookup';
 import { useBackups, type BackupItem } from '../data/useBackups';
+import { AccentButton } from '../components/AccentButton';
 
 const runner = { run: runQuery, isMissing: isUnknownFileError };
 const noop = () => undefined;
@@ -213,15 +214,13 @@ export function Versions({ path }: { path: string }) {
               <Button onClick={onExport} disabled={!previewModel}>
                 Export CSV
               </Button>
-              <Button
-                variant="accent"
-                color="primary" className="quadero-accent-button"
+              <AccentButton
                 loading={busy}
                 disabled={busy || restoreBlock !== null || preview?.state !== 'done' || preview.result.status !== 'ok'}
                 onClick={() => setConfirm(true)}
               >
                 Restore this version
-              </Button>
+              </AccentButton>
               <Button onClick={() => setSelected(null)}>Close preview</Button>
             </Flex>
           </Flex>
@@ -281,9 +280,9 @@ export function Versions({ path }: { path: string }) {
           footer={
             <Flex justifyContent="flex-end" gap={8}>
               <Button onClick={() => setConfirm(false)}>Cancel</Button>
-              <Button variant="accent" color="primary" className="quadero-accent-button" onClick={() => void restore()}>
+              <AccentButton onClick={() => void restore()}>
                 Restore
-              </Button>
+              </AccentButton>
             </Flex>
           }
         >

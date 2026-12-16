@@ -11,6 +11,7 @@ import type { SaveResult } from '../../../shared/types';
 import { formatLocalTime, newestBackup, removalDate, restoreOutcome } from '../data/backups';
 import { callFunction } from '../data/callFunction';
 import { useDeletedLookups, type BackupItem, type DeletedItem } from '../data/useBackups';
+import { AccentButton } from '../components/AccentButton';
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -133,9 +134,9 @@ export const Deleted = () => {
           footer={
             <Flex justifyContent="flex-end" gap={8}>
               <Button onClick={() => setTarget(null)}>Cancel</Button>
-              <Button variant="accent" color="primary" className="quadero-accent-button" onClick={() => void restore(target)}>
+              <AccentButton onClick={() => void restore(target)}>
                 Restore
-              </Button>
+              </AccentButton>
             </Flex>
           }
         >

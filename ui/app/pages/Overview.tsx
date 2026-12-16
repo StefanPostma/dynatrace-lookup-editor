@@ -10,6 +10,7 @@ import { DataTable, DataTableDefaultCell, type DataTableColumnDef } from '@dynat
 import { formatLocalTime } from '../data/backups';
 import { NewLookupDialog, type NewLookupDraft } from '../components/NewLookupDialog';
 import { useLookupList, type LookupListItem } from '../data/useLookupList';
+import { AccentButton } from '../components/AccentButton';
 
 export interface EditorLocationState {
   newLookup?: NewLookupDraft;
@@ -80,9 +81,9 @@ export const Overview = () => {
         <TitleBar.Action style={{ flexShrink: 0 }}>
           <Flex gap={8}>
             <Button onClick={() => void refetch()}>Refresh</Button>
-            <Button variant="accent" color="primary" className="quadero-accent-button" onClick={() => setShowNew(true)}>
+            <AccentButton onClick={() => setShowNew(true)}>
               New lookup
-            </Button>
+            </AccentButton>
           </Flex>
         </TitleBar.Action>
       </TitleBar>

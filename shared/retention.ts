@@ -1,5 +1,8 @@
 import type { LookupMeta } from './types';
 
+/** Backups of a lookup deleted through the app are removed this many days after the deletion. */
+export const RETENTION_DAYS = 30;
+
 const STAMP = /(?:^|\/)b(\d{8}T\d{9}Z)$/;
 
 /** Backup paths to delete: everything beyond the newest `keep`, oldest first. Order follows the timestamp in the name. */
@@ -11,7 +14,7 @@ export function backupsToPrune(backupPaths: string[], keep = 10): string[] {
 }
 
 /** True when the lookup was deleted more than `days` days before `now`. */
-export function isOrphanExpired(meta: LookupMeta, now: Date, days = 30): boolean {
+export function isOrphanExpired(meta: LookupMeta, now: Date, days = RETENTION_DAYS): boolean {
   if (!meta.deletedAt) return false;
   const t = Date.parse(meta.deletedAt);
   if (Number.isNaN(t)) return false;
