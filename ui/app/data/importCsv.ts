@@ -5,6 +5,18 @@ import { validateCell } from '../../../shared/validate';
 
 const MAX_LISTED = 10;
 
+/** Larger files could never be saved (the save limit is about 4.5 MB) and would only freeze the tab. */
+export const MAX_IMPORT_BYTES = 10_000_000;
+
+/** Reads a chosen CSV file as text; refuses files over MAX_IMPORT_BYTES before reading them. */
+export async function readCsvFile(file: Pick<File, 'size' | 'text'>): Promise<string> {
+  if (file.size > MAX_IMPORT_BYTES) {
+    const mb = (n: number) => (n / 1_000_000).toFixed(1);
+    throw new Error(`The file is too large to import (${mb(file.size)} MB, limit ${mb(MAX_IMPORT_BYTES)} MB)`);
+  }
+  return file.text();
+}
+
 /**
  * Turns CSV text into a table that replaces the current contents. Columns are `string`, except
  * columns whose name matches an existing column: they keep the existing type and their values are

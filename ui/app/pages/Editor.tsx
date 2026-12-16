@@ -40,7 +40,7 @@ import {
   setCell,
   type EditorModel,
 } from '../data/editorModel';
-import { importCsv } from '../data/importCsv';
+import { importCsv, readCsvFile } from '../data/importCsv';
 import {
   afterSave,
   buildSaveMeta,
@@ -301,7 +301,7 @@ export function Editor({ path, initialNew }: { path: string; initialNew: NewLook
   const onImport = async (file: File | undefined) => {
     if (!file || !session) return;
     try {
-      const table = importCsv(await file.text(), session.model.columns);
+      const table = importCsv(await readCsvFile(file), session.model.columns);
       const lookupField = session.lookupField && table.columns.some((c) => c.name === session.lookupField) ? session.lookupField : null;
       setSession({ ...session, model: replaceContents(session.model, table), lookupField });
       setDrafts(new Map());

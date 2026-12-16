@@ -1,5 +1,5 @@
 import type { Column } from '../../../../shared/types';
-import { importCsv } from '../importCsv';
+import { importCsv, MAX_IMPORT_BYTES, readCsvFile } from '../importCsv';
 
 const existing: Column[] = [
   { name: 'ip', type: 'string' },
@@ -44,5 +44,16 @@ describe('importCsv', () => {
 
   it('passes on csv parse errors', () => {
     expect(() => importCsv('a\n"x\n', existing)).toThrow(/unterminated/);
+  });
+});
+
+describe('readCsvFile', () => {
+  it('reads a file up to the limit', async () => {
+    await expect(readCsvFile({ size: 3, text: async () => 'a,b' })).resolves.toBe('a,b');
+  });
+  it('refuses a larger file without reading it', async () => {
+    const text = jest.fn(async () => '');
+    await expect(readCsvFile({ size: MAX_IMPORT_BYTES + 1, text })).rejects.toThrow(/too large/);
+    expect(text).not.toHaveBeenCalled();
   });
 });

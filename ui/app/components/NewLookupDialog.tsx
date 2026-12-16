@@ -13,7 +13,7 @@ import {
 import { MessageContainer } from "@dynatrace/strato-components/content";
 import { Paragraph } from "@dynatrace/strato-components/typography";
 import type { Column, LookupTable } from "../../../shared/types";
-import { importCsv } from "../data/importCsv";
+import { importCsv, readCsvFile } from "../data/importCsv";
 import { MAX_DESCRIPTION, MAX_DISPLAY_NAME } from "../../../shared/validate";
 import { parseColumnSpec, validateNewLookup } from "../data/newLookup";
 
@@ -64,7 +64,7 @@ export function NewLookupDialog({ onDismiss, onCreate }: NewLookupDialogProps) {
   const onFile = async (file: File | undefined) => {
     if (!file) return;
     try {
-      setCsv({ fileName: file.name, table: importCsv(await file.text(), []) });
+      setCsv({ fileName: file.name, table: importCsv(await readCsvFile(file), []) });
       setErrors([]);
     } catch (e) {
       setCsv(null);
