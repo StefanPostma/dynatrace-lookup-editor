@@ -1,0 +1,202 @@
+import React, { useMemo, useRef, useState } from "react";
+import { Modal } from "@dynatrace/strato-components/overlays";
+import { Flex } from "@dynatrace/strato-components/layouts";
+import { Button } from "@dynatrace/strato-components/buttons";
+import {
+  FormField,
+  Label,
+  Radio,
+  RadioGroup,
+  Select,
+  TextInput,
+} from "@dynatrace/strato-components/forms";
+import { MessageContainer } from "@dynatrace/strato-components/content";
+import { Paragraph } from "@dynatrace/strato-components/typography";
+import type { Column, LookupTable } from "../../../shared/types";
+import { importCsv } from "../data/importCsv";
+import { parseColumnSpec, validateNewLookup } from "../data/newLookup";
+
+export interface NewLookupDraft {
+  path: string;
+  table: LookupTable;
+  lookupField: string;
+  displayName: string;
+  description: string;
+}
+
+export interface NewLookupDialogProps {
+  onDismiss: () => void;
+  onCreate: (draft: NewLookupDraft) => void;
+}
+
+type Source = "columns" | "csv";
+
+export function NewLookupDialog({ onDismiss, onCreate }: NewLookupDialogProps) {
+  const [path, setPath] = useState("/lookups/");
+  const [displayName, setDisplayName] = useState("");
+  const [description, setDescription] = useState("");
+  const [source, setSource] = useState<Source>("columns");
+  const [columnSpec, setColumnSpec] = useState("");
+  const [csv, setCsv] = useState<{
+    fileName: string;
+    table: LookupTable;
+  } | null>(null);
+  const [lookupField, setLookupField] = useState<string | null>(null);
+  const [errors, setErrors] = useState<string[]>([]);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  const parsed = useMemo<{ columns: Column[]; error: string | null }>(() => {
+    if (source === "csv")
+      return { columns: csv?.table.columns ?? [], error: null };
+    try {
+      return { columns: parseColumnSpec(columnSpec), error: null };
+    } catch (e) {
+      return { columns: [], error: e instanceof Error ? e.message : String(e) };
+    }
+  }, [source, columnSpec, csv]);
+
+  const key =
+    lookupField && parsed.columns.some((c) => c.name === lookupField)
+      ? lookupField
+      : (parsed.columns[0]?.name ?? null);
+
+  const onFile = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      setCsv({ fileName: file.name, table: importCsv(await file.text(), []) });
+      setErrors([]);
+    } catch (e) {
+      setCsv(null);
+      setErrors([e instanceof Error ? e.message : String(e)]);
+    }
+  };
+
+  const create = () => {
+    const trimmedPath = path.trim();
+    const errs = parsed.error
+      ? [parsed.error]
+      : validateNewLookup({
+          path: trimmedPath,
+          columns: parsed.columns,
+          lookupField: key ?? "",
+        });
+    if (source === "csv" && !csv) errs.push("Choose a CSV file");
+    setErrors(errs);
+    if (errs.length > 0 || !key) return;
+    let table: LookupTable;
+    if (source === "csv" && csv) {
+      table = csv.table;
+    } else {
+      const row: Record<string, null> = {};
+      for (const c of parsed.columns) row[c.name] = null;
+      table = { columns: parsed.columns, rows: [row] };
+    }
+    onCreate({
+      path: trimmedPath,
+      table,
+      lookupField: key,
+      displayName: displayName.trim(),
+      description: description.trim(),
+    });
+  };
+
+  return (
+    <Modal
+      show
+      title="New lookup"
+      size="medium"
+      onDismiss={onDismiss}
+      footer={
+        <Flex justifyContent="flex-end" gap={8}>
+          <Button onClick={onDismiss}>Cancel</Button>
+          <Button variant="accent" color="primary" className="quadero-accent-button" onClick={create}>
+            Create
+          </Button>
+        </Flex>
+      }
+    >
+      <Flex flexDirection="column" gap={16}>
+        <Paragraph>
+          The lookup opens in the editor; it is created when you save it.
+        </Paragraph>
+        <FormField required>
+          <Label>Path</Label>
+          <TextInput
+            value={path}
+            onChange={(v) => setPath(v)}
+            placeholder="/lookups/team/name"
+          />
+        </FormField>
+        <FormField>
+          <Label>Display name</Label>
+          <TextInput value={displayName} onChange={(v) => setDisplayName(v)} />
+        </FormField>
+        <FormField>
+          <Label>Description</Label>
+          <TextInput value={description} onChange={(v) => setDescription(v)} />
+        </FormField>
+        <RadioGroup value={source} onChange={(v) => setSource(v as Source)}>
+          <Radio value="columns">Start with empty columns</Radio>
+          <Radio value="csv">Start from a CSV file</Radio>
+        </RadioGroup>
+        {source === "columns" ? (
+          <FormField required>
+            <Label>Columns</Label>
+            <Paragraph>
+              Column names separated by commas. Text columns need no type; add{" "}
+              <code>:long</code>, <code>:double</code>, <code>:boolean</code> or{" "}
+              <code>:timestamp</code> for other types. Example:{" "}
+              <code>ip, port:long, active:boolean</code>
+            </Paragraph>
+            <TextInput
+              value={columnSpec}
+              onChange={(v) => setColumnSpec(v)}
+              placeholder="ip, port:long, active:boolean"
+            />
+          </FormField>
+        ) : (
+          <Flex alignItems="center" gap={8}>
+            <input
+              ref={fileInput}
+              type="file"
+              accept=".csv,text/csv"
+              style={{ display: "none" }}
+              onChange={(e) => void onFile(e.target.files?.[0])}
+            />
+            <Button onClick={() => fileInput.current?.click()}>
+              Choose CSV file
+            </Button>
+            <Paragraph>
+              {csv
+                ? `${csv.fileName}: ${csv.table.rows.length} rows, ${csv.table.columns.length} columns`
+                : "No file chosen"}
+            </Paragraph>
+          </Flex>
+        )}
+        <FormField required>
+          <Label>Key column</Label>
+          <Select
+            value={key}
+            onChange={(v) => setLookupField(v)}
+            disabled={parsed.columns.length === 0}
+          >
+            <Select.Content>
+              {parsed.columns.map((c) => (
+                <Select.Option key={c.name} value={c.name}>
+                  {c.name}
+                </Select.Option>
+              ))}
+            </Select.Content>
+          </Select>
+        </FormField>
+        {errors.length > 0 && (
+          <MessageContainer variant="critical">
+            <MessageContainer.Description>
+              {errors.join(". ")}
+            </MessageContainer.Description>
+          </MessageContainer>
+        )}
+      </Flex>
+    </Modal>
+  );
+}

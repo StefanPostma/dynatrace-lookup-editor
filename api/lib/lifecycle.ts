@@ -1,0 +1,283 @@
+import { backupDir, isEditablePath, isValidLookupPath, metaPath, originalPathFromBackup } from '../../shared/paths';
+import { isOrphanExpired } from '../../shared/retention';
+import { mergeMetaColumns } from '../../shared/serialize';
+import type { LookupMeta, SaveResult } from '../../shared/types';
+import {
+  BACKUP_ROOT_PREFIX,
+  backupCurrent,
+  backupTime,
+  currentLookupField,
+  fail,
+  isForbidden,
+  ownBackups,
+  reason,
+} from './backups';
+import { currentHashOrFail, saveFlow, verifyUnchanged, type SaveDeps } from './saveFlow';
+
+export type LifecycleDeps = SaveDeps;
+
+export interface DeleteRequest {
+  path: string;
+  /** versionHash of the version the user saw; the delete is refused when the lookup changed since. */
+  expectedHash: string;
+}
+
+export interface RestoreRequest {
+  path: string;
+  /** A backup of `path` itself (not of a nested lookup, not its _meta). */
+  backupPath: string;
+  /** versionHash of the current lookup; null when restoring a deleted lookup (it must not exist). */
+  expectedHash: string | null;
+}
+
+export interface CleanupResult {
+  /** Files deleted: backups and _meta files of lookups deleted more than 30 days ago. */
+  removed: string[];
+  warnings: string[];
+}
+
+export interface BackupItem {
+  path: string;
+  /** ISO 8601 UTC, from the backup name. */
+  at: string;
+}
+
+export interface DeletedLookupItem {
+  path: string;
+  /** null: the lookup is gone but its deletion time is not recorded yet (the next cleanup stamps it). */
+  deletedAt: string | null;
+  /** Number of own backups (nested lookups' backups not counted). */
+  backups: number;
+}
+
+export type ListBackupsResult =
+  | { ok: true; items: BackupItem[] | DeletedLookupItem[] }
+  | { ok: false; message: string };
+
+const editable = (p: unknown): p is string => typeof p === 'string' && isEditablePath(p);
+
+async function runDelete(req: DeleteRequest, deps: LifecycleDeps): Promise<SaveResult> {
+  if (!req || typeof req !== 'object' || typeof req.expectedHash !== 'string') return fail('INVALID', 'Malformed delete request');
+  if (!editable(req.path)) return fail('INVALID', `Path is not an editable lookup path: ${String(req.path)}`);
+  const { path } = req;
+
+  const seen = await deps.grail.fileInfo(path);
+  const current = await deps.grail.loadLookup(path);
+  if (current === null) return fail('CONFLICT', `The lookup no longer exists: ${path}`);
+  const currentMeta = await deps.meta.readMeta(path);
+  const hashed = await currentHashOrFail(path, current, currentMeta);
+  if (!hashed.ok) return hashed;
+  if (hashed.hash !== req.expectedHash) {
+    return fail('CONFLICT', `The lookup ${path} was changed by someone else since you opened it`);
+  }
+
+  const lookupField = currentLookupField(seen, currentMeta);
+  if (!lookupField) return fail('FAILED', `The lookup field of ${path} is unknown, so no backup can be made. Nothing was deleted.`);
+  const backup = await backupCurrent(path, current, currentMeta, lookupField, deps);
+  if (!backup.ok) return backup;
+  const backupNote = ` The current version is in backup ${backup.target}.`;
+
+  const liveMeta: LookupMeta = {
+    ...currentMeta,
+    lookupField,
+    columns: mergeMetaColumns(current, currentMeta?.columns).columns,
+    deletedAt: undefined,
+  };
+  try {
+    await deps.meta.writeMeta(path, { ...liveMeta, deletedAt: deps.now().toISOString() });
+  } catch (e) {
+    return fail('FAILED', `Recording the deletion failed, nothing was deleted: ${reason(e)}.${backupNote}`);
+  }
+  const revertMark = async (): Promise<string> => {
+    try {
+      await deps.meta.writeMeta(path, liveMeta);
+      return '';
+    } catch (re) {
+      return ` The deletion mark could not be removed: ${reason(re)}.`;
+    }
+  };
+
+  const changed = await verifyUnchanged(path, seen, deps, 'deleted');
+  if (changed) return fail('CONFLICT', `${changed.message}${await revertMark()}${backupNote}`);
+
+  try {
+    await deps.deleteFile(path);
+  } catch (e) {
+    const cause = isForbidden(e) ? 'you lack storage:files:delete on /lookups/' : reason(e);
+    // Only revert the mark when the lookup is still there; otherwise it would vanish from Deleted lookups.
+    let stillExists: boolean;
+    try {
+      stillExists = (await deps.grail.fileInfo(path)) !== null;
+    } catch (ce) {
+      return fail(
+        'FAILED',
+        `Deleting the lookup failed: ${cause}. Whether it still exists could not be checked (${reason(ce)}), so the deletion mark was kept.${backupNote}`,
+      );
+    }
+    if (!stillExists) {
+      return { ok: true, versionHash: '', warnings: [`The delete call reported an error (${cause}), but the lookup is gone.`] };
+    }
+    return fail('FAILED', `Deleting the lookup failed: ${cause}.${await revertMark()}${backupNote}`);
+  }
+  return { ok: true, versionHash: '', warnings: [] };
+}
+
+/** Backs up the current version, marks the lookup deleted in its _meta, then deletes it. Never throws. */
+export async function deleteFlow(req: DeleteRequest, deps: LifecycleDeps): Promise<SaveResult> {
+  try {
+    return await runDelete(req, deps);
+  } catch (e) {
+    return fail('FAILED', reason(e));
+  }
+}
+
+async function runRestore(req: RestoreRequest, deps: LifecycleDeps): Promise<SaveResult> {
+  if (!req || typeof req !== 'object' || (req.expectedHash !== null && typeof req.expectedHash !== 'string')) {
+    return fail('INVALID', 'Malformed restore request');
+  }
+  if (!editable(req.path)) return fail('INVALID', `Path is not an editable lookup path: ${String(req.path)}`);
+  const { path, backupPath } = req;
+  if (
+    typeof backupPath !== 'string' ||
+    backupPath.endsWith('/_meta') ||
+    !backupPath.startsWith(backupDir(path) + '/') ||
+    originalPathFromBackup(backupPath) !== path
+  ) {
+    return fail('INVALID', `Not a backup of ${path}: ${String(backupPath)}`);
+  }
+
+  const backupTable = await deps.grail.loadLookup(backupPath);
+  if (backupTable === null) return fail('FAILED', `Backup not found: ${backupPath}`);
+  const meta = await deps.meta.readMeta(path);
+  const table = mergeMetaColumns(backupTable, meta?.columns);
+
+  // The meta lookupField wins, unless that column is not in this (older) backup itself; then use the backup's own.
+  // Checked against the unmerged backup: the merge adds meta columns as all-null, which would make any key "present".
+  let lookupField =
+    meta?.lookupField && backupTable.columns.some((c) => c.name === meta.lookupField) ? meta.lookupField : undefined;
+  lookupField ??= currentLookupField(await deps.grail.fileInfo(backupPath), null);
+  if (!lookupField) return fail('INVALID', `The lookup field of backup ${backupPath} is unknown`);
+
+  const restoredMeta: LookupMeta = { lookupField };
+  if (meta?.displayName !== undefined) restoredMeta.displayName = meta.displayName;
+  if (meta?.description !== undefined) restoredMeta.description = meta.description;
+  return saveFlow({ path, table, meta: restoredMeta, expectedHash: req.expectedHash }, deps);
+}
+
+/**
+ * Writes a backup back as the lookup through saveFlow (so a live lookup is backed up first and a deleted
+ * one loses its deletedAt). Never throws.
+ */
+export async function restoreFlow(req: RestoreRequest, deps: LifecycleDeps): Promise<SaveResult> {
+  try {
+    return await runRestore(req, deps);
+  } catch (e) {
+    return fail('FAILED', reason(e));
+  }
+}
+
+class StopCleanup extends Error {}
+
+interface LookupScan {
+  /** All file names under /lookups/_lookup_editor_backups/. */
+  backupFiles: string[];
+  /** Lookups that have a _meta but no longer exist. */
+  absent: string[];
+}
+
+/** One dt.system.files query for existence and backup lists of all lookups. */
+async function scanLookups(deps: LifecycleDeps): Promise<LookupScan> {
+  const names = (await deps.grail.listFileInfos('/lookups/')).map((f) => f.path);
+  const existing = new Set(names);
+  const backupFiles = names.filter((p) => p.startsWith(BACKUP_ROOT_PREFIX));
+  const absent: string[] = [];
+  for (const metaFile of backupFiles.filter((p) => p.endsWith('/_meta'))) {
+    const path = originalPathFromBackup(metaFile);
+    if (!path || !isValidLookupPath(path) || existing.has(path)) continue;
+    absent.push(path);
+  }
+  return { backupFiles, absent };
+}
+
+const stillAbsent = async (path: string, deps: LifecycleDeps) => (await deps.grail.fileInfo(path)) === null;
+
+async function cleanupOne(path: string, files: string[], deps: LifecycleDeps, removed: string[]): Promise<void> {
+  const meta = await deps.meta.readMeta(path);
+  if (!meta) return;
+  if (!meta.deletedAt) {
+    // Gone without a recorded deletion (deleted outside the app, or a delete whose mark was lost):
+    // record it now, which starts the 30-day retention.
+    if (await stillAbsent(path, deps)) await deps.meta.writeMeta(path, { ...meta, deletedAt: deps.now().toISOString() });
+    return;
+  }
+  if (!isOrphanExpired(meta, deps.now())) return;
+  if (!(await stillAbsent(path, deps))) return; // exists again: never touch
+  for (const p of [...ownBackups(path, files), metaPath(path)]) {
+    try {
+      await deps.deleteFile(p);
+    } catch (e) {
+      if (isForbidden(e)) throw new StopCleanup('Expired backups were not removed: missing storage:files:delete');
+      throw e; // _meta is kept, so the next cleanup retries this lookup
+    }
+    removed.push(p);
+  }
+}
+
+/**
+ * Deletes backups and _meta of lookups deleted more than 30 days ago, and stamps a deletion time on
+ * the _meta of lookups that are gone without one. Errors become warnings; never throws.
+ */
+export async function cleanupFlow(deps: LifecycleDeps): Promise<CleanupResult> {
+  const removed: string[] = [];
+  const warnings: string[] = [];
+  let scan: LookupScan;
+  try {
+    scan = await scanLookups(deps);
+  } catch (e) {
+    return { removed, warnings: [`Backups were not cleaned up: ${reason(e)}`] };
+  }
+  for (const path of scan.absent) {
+    try {
+      await cleanupOne(path, scan.backupFiles, deps, removed);
+    } catch (e) {
+      if (e instanceof StopCleanup) {
+        warnings.push(e.message);
+        break;
+      }
+      warnings.push(`Backups of ${path} were not cleaned up: ${reason(e)}`);
+    }
+  }
+  return { removed, warnings };
+}
+
+async function listDeleted(deps: LifecycleDeps): Promise<DeletedLookupItem[]> {
+  const { backupFiles, absent } = await scanLookups(deps);
+  const items: DeletedLookupItem[] = [];
+  for (const path of absent) {
+    const meta = await deps.meta.readMeta(path);
+    if (!meta) continue;
+    items.push({ path, deletedAt: meta.deletedAt ?? null, backups: ownBackups(path, backupFiles).length });
+  }
+  // Latest deletion first; not yet stamped (unknown) first, since those were seen gone most recently.
+  const key = (d: string | null) => d ?? '\uffff';
+  return items.sort((a, b) => (key(a.deletedAt) < key(b.deletedAt) ? 1 : key(a.deletedAt) > key(b.deletedAt) ? -1 : 0));
+}
+
+async function listOwn(path: string, deps: LifecycleDeps): Promise<BackupItem[]> {
+  const files = await deps.grail.listFiles(backupDir(path) + '/');
+  return ownBackups(path, files)
+    .map((p) => ({ path: p, at: backupTime(p) ?? '' }))
+    .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+}
+
+/** With a path: that lookup's backups, newest first. Without: deleted lookups, latest deletion first. Never throws. */
+export async function listBackupsFlow(payload: { path?: string } | undefined, deps: LifecycleDeps): Promise<ListBackupsResult> {
+  try {
+    const path = payload?.path;
+    if (path === undefined || path === null) return { ok: true, items: await listDeleted(deps) };
+    if (!editable(path)) return { ok: false, message: `Path is not an editable lookup path: ${String(path)}` };
+    return { ok: true, items: await listOwn(path, deps) };
+  } catch (e) {
+    return { ok: false, message: reason(e) };
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "$schema": "./.dt-app/app.config.schema.json",
+  "environmentUrl": "https://your-environment-id.apps.dynatrace.com/",
+  "app": {
+    "name": "Lookup Editor",
+    "version": "0.0.0",
+    "description": "Edit Grail lookup files",
+    "icon": "./ui/assets/app-icon.svg",
+    "id": "my.quadero.lookup.editor",
+    "scopes": [
+      { "name": "storage:files:read", "comment": "read lookup files from Grail" },
+      { "name": "storage:files:write", "comment": "create and overwrite lookup files" },
+      { "name": "storage:files:delete", "comment": "delete lookup files" }
+    ]
+  }
+}

@@ -1,0 +1,51 @@
+import type { RangedFieldTypes } from '@dynatrace-sdk/client-query';
+
+export type ColumnType = 'string' | 'long' | 'double' | 'boolean' | 'timestamp';
+
+export interface Column {
+  name: string;
+  type: ColumnType;
+}
+
+/** long and timestamp are held as string (long: digits with optional sign, timestamp: ISO 8601 UTC with ms). */
+export type Cell = string | number | boolean | null;
+
+export type Row = Record<string, Cell>;
+
+export interface LookupTable {
+  columns: Column[];
+  rows: Row[];
+  readOnlyReason?: string;
+}
+
+export interface LookupMeta {
+  lookupField: string;
+  displayName?: string;
+  description?: string;
+  deletedAt?: string;
+  /** Column schema, so columns that are null in all rows survive a Grail round trip. */
+  columns?: Column[];
+}
+
+export type QueryTypeBucket = RangedFieldTypes;
+
+export interface SaveRequest {
+  path: string;
+  table: LookupTable;
+  meta: LookupMeta;
+  /** versionHash of the version the edit started from; null = new lookup, the file must not exist. */
+  expectedHash: string | null;
+}
+
+export type SaveErrorCode =
+  | 'CONFLICT'
+  | 'EXISTS'
+  | 'NO_BACKUP_RIGHT'
+  | 'INVALID'
+  | 'DUPLICATE_KEYS'
+  | 'TYPE_MISMATCH'
+  | 'FAILED';
+
+export type SaveResult =
+  | { ok: true; versionHash: string; warnings: string[] }
+  | { ok: false; code: SaveErrorCode; message: string };

@@ -1,0 +1,58 @@
+import { normalizeLong, normalizeTimestamp } from './serialize';
+import type { Cell, ColumnType, Row } from './types';
+
+export type CellResult = { ok: true; value: Cell } | { ok: false; error: string };
+
+const DOUBLE = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
+const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/**
+ * Validates and normalizes text typed in a cell. Output is always accepted by toJsonl.
+ * - '' is only valid for string columns; null is set through a separate UI action.
+ * - long: surrounding whitespace is trimmed, then normalized (+5 -> 5, 007 -> 7, -0 -> 0); int64 range enforced.
+ * - timestamp: normalized to canonical YYYY-MM-DDTHH:mm:ss.SSSZ (UTC).
+ * - string: kept verbatim.
+ */
+export function validateCell(type: ColumnType, raw: string): CellResult {
+  if (type === 'string') return { ok: true, value: raw };
+  const text = raw.trim();
+  if (text === '') return { ok: false, error: 'Value is required (use "set to null" for an empty cell)' };
+  try {
+    switch (type) {
+      case 'long':
+        return { ok: true, value: normalizeLong(text) };
+      case 'double': {
+        const n = DOUBLE.test(text) ? Number(text) : NaN;
+        if (!Number.isFinite(n)) return { ok: false, error: `Invalid number "${text}" (use . as decimal separator)` };
+        return { ok: true, value: n };
+      }
+      case 'boolean': {
+        const l = text.toLowerCase();
+        if (l === 'true') return { ok: true, value: true };
+        if (l === 'false') return { ok: true, value: false };
+        return { ok: false, error: 'Boolean must be true or false' };
+      }
+      case 'timestamp':
+        return { ok: true, value: normalizeTimestamp(text) };
+    }
+  } catch (e) {
+    return { ok: false, error: msg(e) };
+  }
+}
+
+/** 0-based indexes of every row whose key was already seen earlier; every null/missing key is reported. */
+export function duplicateKeys(rows: Row[], lookupField: string): number[] {
+  const seen = new Set<string>();
+  const out: number[] = [];
+  rows.forEach((r, i) => {
+    const v = r[lookupField];
+    if (v === null || v === undefined) {
+      out.push(i);
+      return;
+    }
+    const k = `${typeof v}:${String(v)}`;
+    if (seen.has(k)) out.push(i);
+    else seen.add(k);
+  });
+  return out;
+}

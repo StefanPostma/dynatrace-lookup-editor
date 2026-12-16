@@ -1,0 +1,12 @@
+/* Quadero accent for the main call to action. Gold #F4AF25 is the Quadero UI accent;
+   text on gold is always black (contrast 11.0:1). */
+.quadero-accent-button:not(:disabled) {
+  background-color: #f4af25 !important;
+  color: #000 !important;
+}
+.quadero-accent-button:not(:disabled):hover {
+  background-color: #e09d17 !important;
+}
+.quadero-accent-button:not(:disabled):active {
+  background-color: #c98a10 !important;
+}
