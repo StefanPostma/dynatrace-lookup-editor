@@ -90,7 +90,7 @@ Because backups are copies of the lookup data, they need the same access control
 - **Retention:** the last 10 backups per lookup are kept; older ones are pruned after a save.
 - **Metadata:** each lookup has a `_meta` file in the same folder. It holds the key column, display name, description, column schema (so all-null columns survive) and, for deleted lookups, the deletion time.
 - **Deleted lookups:** their backups and `_meta` stay for 30 days, so they can be restored. After that a cleanup removes them.
-- **Cleanup runs when the app is opened**, not on a schedule. If nobody opens the app, expired backups stay until the next time someone does. A lookup that was deleted outside the app (its `_meta` has no deletion time) is shown under Deleted lookups with an unknown date; the first cleanup that sees it records the current time, which starts its 30 days.
+- **Cleanup runs when the app is opened**, not on a schedule. If nobody opens the app, expired backups stay until the next time someone does. A lookup that was deleted outside the app (its `_meta` has no deletion time) is shown under Deleted lookups with an unknown date, and its backups are not removed automatically. The app cannot tell such a lookup apart from one the current user is not allowed to read, so it never removes backups on that basis; remove them by hand when they are no longer needed.
 - **Restoring an old version keeps today's columns:** columns that were added after that version are kept and are empty (null) in the restored rows. Delete them in the editor if they are not wanted.
 
 ## Limits

@@ -44,7 +44,7 @@ export interface BackupItem {
 
 export interface DeletedLookupItem {
   path: string;
-  /** null: the lookup is gone but its deletion time is not recorded yet (the next cleanup stamps it). */
+  /** null: the lookup is gone but was not deleted through the app; its backups are not removed automatically. */
   deletedAt: string | null;
   /** Number of own backups (nested lookups' backups not counted). */
   backups: number;
@@ -203,13 +203,10 @@ const stillAbsent = async (path: string, deps: LifecycleDeps) => (await deps.gra
 
 async function cleanupOne(path: string, files: string[], deps: LifecycleDeps, removed: string[]): Promise<void> {
   const meta = await deps.meta.readMeta(path);
-  if (!meta) return;
-  if (!meta.deletedAt) {
-    // Gone without a recorded deletion (deleted outside the app, or a delete whose mark was lost):
-    // record it now, which starts the 30-day retention.
-    if (await stillAbsent(path, deps)) await deps.meta.writeMeta(path, { ...meta, deletedAt: deps.now().toISOString() });
-    return;
-  }
+  // Only deletions recorded by deleteFlow count. A lookup can also look gone because the caller may not read
+  // it; acting on that would remove the backups of a lookup that still exists. Lookups deleted outside the
+  // app therefore keep their backups until they are restored or removed by hand.
+  if (!meta?.deletedAt) return;
   if (!isOrphanExpired(meta, deps.now())) return;
   if (!(await stillAbsent(path, deps))) return; // exists again: never touch
   for (const p of [...ownBackups(path, files), metaPath(path)]) {

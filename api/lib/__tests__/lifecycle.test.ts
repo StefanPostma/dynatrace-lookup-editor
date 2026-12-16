@@ -457,15 +457,15 @@ describe('cleanupFlow', () => {
     expect(await cleanupFlow(deps)).toEqual({ removed: [], warnings: [expect.stringMatching(/down/)] });
   });
 
-  it('a _meta without deletedAt whose lookup is gone gets deletedAt = now (starts the 30-day clock)', async () => {
+  it('never stamps or removes a lookup that looks gone without a recorded deletion', async () => {
+    // A lookup can look gone only because the caller may not read it; only deleteFlow records deletions.
     const world = cleanupWorld();
     const { deps } = makeDeps(world);
     const res = await cleanupFlow(deps);
     expect(res.warnings).toEqual([]);
-    expect(world.metas.get(NEVER)).toEqual({ lookupField: 'ip', deletedAt: NOW.toISOString() });
+    expect(world.metas.get(NEVER)).toEqual({ lookupField: 'ip' });
     expect(world.files.has(metaPath(NEVER))).toBe(true);
-    // a lookup that exists is never stamped
-    expect(world.metas.get(ALIVE)?.deletedAt).toBe('2026-10-01T00:00:00.000Z');
+    expect(res.removed.some((p) => p.includes('/never'))).toBe(false);
   });
 
   it('a stamped meta is not stamped again and is removed 30 days later', async () => {
@@ -475,17 +475,6 @@ describe('cleanupFlow', () => {
     await cleanupFlow(deps);
     expect(deps.meta.writeMeta).not.toHaveBeenCalled();
     expect(world.metas.get(NEVER)?.deletedAt).toBe('2026-12-10T00:00:00.000Z');
-  });
-
-  it('does not stamp when the lookup reappears after the listing (re-check)', async () => {
-    const world = cleanupWorld();
-    const { deps } = makeDeps(world);
-    // absent in the listing, but recreated by the time it is re-checked
-    deps.grail.fileInfo.mockImplementation(async (p: string) =>
-      p === NEVER ? { path: p, displayName: null, description: null, lookupField: null, records: null, modified: 'x' } : null,
-    );
-    await cleanupFlow(deps);
-    expect(world.metas.get(NEVER)?.deletedAt).toBeUndefined();
   });
 
   it('query count: one listing, readMeta only for absent lookups, no full loads', async () => {

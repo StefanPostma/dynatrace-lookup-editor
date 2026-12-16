@@ -28,7 +28,8 @@ const columns: DataTableColumnDef<DeletedItem>[] = [
     header: 'Removed on (local time)',
     accessor: (r) => (r.deletedAt ? (removalDate(r.deletedAt) ?? '') : ''),
     width: 220,
-    cell: ({ value }) => <DataTableDefaultCell>{value ? formatLocalTime(String(value)) : 'unknown'}</DataTableDefaultCell>,
+    // No recorded deletion (deleted outside the app): the backups are never removed automatically.
+    cell: ({ value }) => <DataTableDefaultCell>{value ? formatLocalTime(String(value)) : 'not automatically'}</DataTableDefaultCell>,
   },
   { id: 'backups', header: 'Backups', accessor: (r) => r.backups, columnType: 'number', width: 100 },
 ];
