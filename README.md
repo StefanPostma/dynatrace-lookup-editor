@@ -109,3 +109,7 @@ When you open a lookup, the app remembers the version you saw. A save or delete 
 ## Privacy
 
 Backups are extra copies of the lookup data, stored in the same tenant (Grail). If lookups contain personal data, the copies are kept for up to 10 versions per lookup and 30 days after a lookup is deleted. Confirm that this retention is acceptable with the customer's data protection officer (DPO) before use.
+
+## License
+
+MIT, see [LICENSE](LICENSE). Copyright (c) 2026 Quadero.

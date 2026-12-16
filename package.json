@@ -19,7 +19,7 @@
     "node": ">=20.19.0"
   },
   "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "dependencies": {
     "@dynatrace-sdk/app-environment": "^1.1.6",
     "@dynatrace-sdk/app-utils": "^1.0.2",
