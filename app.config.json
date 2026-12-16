@@ -3,7 +3,7 @@
   "environmentUrl": "https://your-environment-id.apps.dynatrace.com/",
   "app": {
     "name": "Lookup Editor",
-    "version": "0.0.0",
+    "version": "0.1.0",
     "description": "Edit Grail lookup files",
     "icon": "./ui/assets/app-icon.svg",
     "id": "my.quadero.lookup.editor",
