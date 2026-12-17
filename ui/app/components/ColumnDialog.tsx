@@ -2,9 +2,8 @@ import React, { useState } from 'react';
 import { Modal } from '@dynatrace/strato-components/overlays';
 import { Flex } from '@dynatrace/strato-components/layouts';
 import { Button } from '@dynatrace/strato-components/buttons';
-import { FormField, Label, Select, TextInput } from '@dynatrace/strato-components/forms';
+import { FormField, FormFieldMessages, Label, Select, TextInput } from '@dynatrace/strato-components/forms';
 import { Paragraph } from '@dynatrace/strato-components/typography';
-import { MessageContainer } from '@dynatrace/strato-components/content';
 import type { Column, ColumnType } from '../../../shared/types';
 import { COLUMN_TYPES } from '../data/newLookup';
 
@@ -32,20 +31,28 @@ export function ColumnDialog(props: ColumnDialogProps) {
   const [name, setName] = useState('');
   const [type, setType] = useState<ColumnType>('string');
   const [column, setColumn] = useState<string | null>(columns[0]?.name ?? null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ field: 'column' | 'name'; message: string } | null>(null);
 
   const apply = () => {
+    // Errors are shown directly below the input they belong to.
+    const fail = (field: 'column' | 'name', message: string) => setError({ field, message });
+    if (mode !== 'add' && !column) return fail('column', 'Select a column');
+    if (mode === 'delete' && column === lookupField) return fail('column', 'The key column cannot be deleted.');
     try {
       if (mode === 'add') props.onAdd(name.trim(), type);
-      else if (!column) throw new Error('Select a column');
-      else if (mode === 'rename') props.onRename(column, name.trim());
-      else if (column === lookupField) throw new Error('The key column cannot be deleted.');
-      else props.onDelete(column);
+      else if (mode === 'rename' && column) props.onRename(column, name.trim());
+      else if (column) props.onDelete(column);
       props.onDismiss();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      fail(mode === 'delete' ? 'column' : 'name', e instanceof Error ? e.message : String(e));
     }
   };
+  const errorMessage = (field: 'column' | 'name') =>
+    error?.field === field ? (
+      <FormFieldMessages>
+        <FormFieldMessages.Item variant="error" showImmediately message={error.message} />
+      </FormFieldMessages>
+    ) : null;
 
   return (
     <Modal
@@ -75,12 +82,14 @@ export function ColumnDialog(props: ColumnDialogProps) {
                 ))}
               </Select.Content>
             </Select>
+            {errorMessage('column')}
           </FormField>
         )}
         {mode !== 'delete' && (
           <FormField>
             <Label>{mode === 'add' ? 'Name' : 'New name'}</Label>
             <TextInput value={name} onChange={(v) => setName(v)} placeholder="letters, digits, _ and ." />
+            {errorMessage('name')}
           </FormField>
         )}
         {mode === 'add' && (
@@ -98,11 +107,6 @@ export function ColumnDialog(props: ColumnDialogProps) {
           </FormField>
         )}
         {mode === 'delete' && <Paragraph>The column and all its values are removed when you save.</Paragraph>}
-        {error && (
-          <MessageContainer variant="critical">
-            <MessageContainer.Description>{error}</MessageContainer.Description>
-          </MessageContainer>
-        )}
       </Flex>
     </Modal>
   );

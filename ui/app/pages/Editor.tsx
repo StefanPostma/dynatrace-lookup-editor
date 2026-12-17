@@ -3,7 +3,7 @@ import { Link as RouterLink, useBlocker, useLocation, useNavigate, useParams } f
 import { Flex, TitleBar } from '@dynatrace/strato-components/layouts';
 import { Button } from '@dynatrace/strato-components/buttons';
 import { FormField, Label, Select } from '@dynatrace/strato-components/forms';
-import { Chip, MessageContainer, ProgressCircle } from '@dynatrace/strato-components/content';
+import { Chip, MessageContainer } from '@dynatrace/strato-components/content';
 import { Modal } from '@dynatrace/strato-components/overlays';
 import { showToast } from '@dynatrace/strato-components/notifications';
 import { Link, Paragraph } from '@dynatrace/strato-components/typography';
@@ -11,6 +11,7 @@ import { toCsv } from '../../../shared/csv';
 import type { Column, ColumnType, LookupMeta, SaveErrorCode, SaveRequest, SaveResult } from '../../../shared/types';
 import { ColumnDialog, type ColumnDialogMode } from '../components/ColumnDialog';
 import { DetailsDialog } from '../components/DetailsDialog';
+import { DelayedProgress } from '../components/DelayedProgress';
 import { EditableGrid } from '../components/EditableGrid';
 import { MultilineDialog } from '../components/MultilineDialog';
 import { commitText, dialogResult } from '../data/multiline';
@@ -310,7 +311,7 @@ export function Editor({ path, initialNew }: { path: string; initialNew: NewLook
       setSelectedRows({});
       showToast({ type: 'success', title: 'CSV imported', message: `${table.rows.length} rows replace the current contents. Save to keep them.` });
     } catch (e) {
-      showToast({ type: 'critical', title: 'CSV import failed', message: errorText(e), lifespan: 'infinite' });
+      setActionError({ code: 'INVALID', message: errorText(e), title: 'CSV import failed' });
     }
   };
 
@@ -442,13 +443,12 @@ export function Editor({ path, initialNew }: { path: string; initialNew: NewLook
     }
     return (
       <Flex padding={32} justifyContent="center">
-        <ProgressCircle aria-label="Loading lookup" />
+        <DelayedProgress label="Loading lookup" />
       </Flex>
     );
   }
 
   const { model } = session;
-  const selectedIds = Object.keys(selectedRows).filter((k) => selectedRows[k]);
   const title = session.descriptive.displayName || path;
 
   return (
@@ -495,9 +495,6 @@ export function Editor({ path, initialNew }: { path: string; initialNew: NewLook
         <Button disabled={locked} onClick={onAddRow}>
           Add row
         </Button>
-        <Button disabled={locked || selectedIds.length === 0} onClick={() => onDeleteRows(selectedIds)}>
-          Delete selected rows{selectedIds.length > 0 ? ` (${selectedIds.length})` : ''}
-        </Button>
         <Button disabled={locked} onClick={() => setColumnDialog('add')}>
           Add column
         </Button>
@@ -519,9 +516,6 @@ export function Editor({ path, initialNew }: { path: string; initialNew: NewLook
         />
         <Button disabled={locked} onClick={() => fileInput.current?.click()}>
           Import CSV
-        </Button>
-        <Button disabled={busy} onClick={onExport}>
-          Export CSV
         </Button>
       </Flex>
 
@@ -569,6 +563,8 @@ export function Editor({ path, initialNew }: { path: string; initialNew: NewLook
         onEditText={onEditText}
         onSetNull={onSetNull}
         onDeleteRow={onDeleteRow}
+        onDeleteRows={onDeleteRows}
+        onExport={onExport}
       />
 
       {columnDialog && (

@@ -4,6 +4,7 @@ import { Flex } from "@dynatrace/strato-components/layouts";
 import { Button } from "@dynatrace/strato-components/buttons";
 import {
   FormField,
+  FormFieldMessages,
   Label,
   Radio,
   RadioGroup,
@@ -11,7 +12,7 @@ import {
   TextInput,
 } from "@dynatrace/strato-components/forms";
 import { MessageContainer } from "@dynatrace/strato-components/content";
-import { Paragraph } from "@dynatrace/strato-components/typography";
+import { Code, Paragraph } from "@dynatrace/strato-components/typography";
 import type { Column, LookupTable } from "../../../shared/types";
 import { importCsv, readCsvFile } from "../data/importCsv";
 import { MAX_DESCRIPTION, MAX_DISPLAY_NAME } from "../../../shared/validate";
@@ -32,6 +33,24 @@ interface NewLookupDialogProps {
 }
 
 type Source = "columns" | "csv";
+type Field = "path" | "columns" | "key" | "csv";
+
+/** The field a validation message belongs to, so it is shown directly below that input. */
+function fieldOf(message: string): Field {
+  if (/path/i.test(message)) return "path";
+  if (/key column/i.test(message)) return "key";
+  if (/csv/i.test(message)) return "csv";
+  return "columns";
+}
+
+function FieldError({ message }: { message?: string }) {
+  if (!message) return null;
+  return (
+    <FormFieldMessages>
+      <FormFieldMessages.Item variant="error" showImmediately message={message} />
+    </FormFieldMessages>
+  );
+}
 
 export function NewLookupDialog({ onDismiss, onCreate }: NewLookupDialogProps) {
   const [path, setPath] = useState("/lookups/");
@@ -45,6 +64,8 @@ export function NewLookupDialog({ onDismiss, onCreate }: NewLookupDialogProps) {
   } | null>(null);
   const [lookupField, setLookupField] = useState<string | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
+  const [csvError, setCsvError] = useState<string | null>(null);
+  const errorFor = (field: Field) => errors.filter((e) => fieldOf(e) === field).join(". ") || undefined;
   const fileInput = useRef<HTMLInputElement>(null);
 
   const parsed = useMemo<{ columns: Column[]; error: string | null }>(() => {
@@ -67,9 +88,10 @@ export function NewLookupDialog({ onDismiss, onCreate }: NewLookupDialogProps) {
     try {
       setCsv({ fileName: file.name, table: importCsv(await readCsvFile(file), []) });
       setErrors([]);
+      setCsvError(null);
     } catch (e) {
       setCsv(null);
-      setErrors([e instanceof Error ? e.message : String(e)]);
+      setCsvError(e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -128,6 +150,7 @@ export function NewLookupDialog({ onDismiss, onCreate }: NewLookupDialogProps) {
             onChange={(v) => setPath(v)}
             placeholder="/lookups/team/name"
           />
+          <FieldError message={errorFor("path")} />
         </FormField>
         <FormField>
           <Label>Display name</Label>
@@ -146,15 +169,16 @@ export function NewLookupDialog({ onDismiss, onCreate }: NewLookupDialogProps) {
             <Label>Columns</Label>
             <Paragraph>
               Column names separated by commas. Text columns need no type; add{" "}
-              <code>:long</code>, <code>:double</code>, <code>:boolean</code> or{" "}
-              <code>:timestamp</code> for other types. Example:{" "}
-              <code>ip, port:long, active:boolean</code>
+              <Code>:long</Code>, <Code>:double</Code>, <Code>:boolean</Code> or{" "}
+              <Code>:timestamp</Code> for other types. Example:{" "}
+              <Code>ip, port:long, active:boolean</Code>
             </Paragraph>
             <TextInput
               value={columnSpec}
               onChange={(v) => setColumnSpec(v)}
               placeholder="ip, port:long, active:boolean"
             />
+            <FieldError message={errorFor("columns")} />
           </FormField>
         ) : (
           <Flex alignItems="center" gap={8}>
@@ -175,6 +199,11 @@ export function NewLookupDialog({ onDismiss, onCreate }: NewLookupDialogProps) {
             </Paragraph>
           </Flex>
         )}
+        {source === "csv" && (csvError ?? errorFor("csv")) && (
+          <MessageContainer variant="critical">
+            <MessageContainer.Description>{csvError ?? errorFor("csv")}</MessageContainer.Description>
+          </MessageContainer>
+        )}
         <FormField required>
           <Label>Key column</Label>
           <Select
@@ -190,14 +219,8 @@ export function NewLookupDialog({ onDismiss, onCreate }: NewLookupDialogProps) {
               ))}
             </Select.Content>
           </Select>
+          <FieldError message={errorFor("key")} />
         </FormField>
-        {errors.length > 0 && (
-          <MessageContainer variant="critical">
-            <MessageContainer.Description>
-              {errors.join(". ")}
-            </MessageContainer.Description>
-          </MessageContainer>
-        )}
       </Flex>
     </Modal>
   );
