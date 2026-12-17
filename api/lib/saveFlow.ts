@@ -136,18 +136,20 @@ export async function verifyUnchanged(
   return fail('CONFLICT', `The lookup ${path} was not ${what}: ${detail}.`);
 }
 
-async function prune(path: string, deps: SaveDeps): Promise<string[]> {
+async function prune(path: string, deps: SaveDeps): Promise<{ removed: string[]; warnings: string[] }> {
+  const removed: string[] = [];
   const warnings: string[] = [];
   let paths: string[];
   try {
     paths = await deps.grail.listFiles(backupDir(path) + '/');
   } catch (e) {
-    return [`Old backups were not pruned: ${reason(e)}`];
+    return { removed, warnings: [`Old backups were not pruned: ${reason(e)}`] };
   }
   // listFiles matches by prefix, so backups of nested lookups (e.g. <path>/x) are listed too: keep only our own.
-  for (const p of backupsToPrune(ownBackups(path, paths))) {
+  for (const p of backupsToPrune(ownBackups(path, paths), undefined, deps.now())) {
     try {
       await deps.deleteFile(p);
+      removed.push(p);
     } catch (e) {
       if (isForbidden(e)) {
         warnings.push('Old backups were not pruned: missing storage:files:delete');
@@ -156,7 +158,7 @@ async function prune(path: string, deps: SaveDeps): Promise<string[]> {
       warnings.push(`Old backup ${p} was not pruned: ${reason(e)}`);
     }
   }
-  return warnings;
+  return { removed, warnings };
 }
 
 async function run(req: SaveRequest, deps: SaveDeps): Promise<SaveResult> {
@@ -225,9 +227,10 @@ async function run(req: SaveRequest, deps: SaveDeps): Promise<SaveResult> {
   } catch (e) {
     warnings.push(`Metadata could not be saved: ${reason(e)}`);
   }
-  warnings.push(...(await prune(req.path, deps)));
+  const pruned = await prune(req.path, deps);
+  warnings.push(...pruned.warnings);
 
-  return { ok: true, versionHash: await versionHash(req.table, savedMeta), warnings };
+  return { ok: true, versionHash: await versionHash(req.table, savedMeta), warnings, removedBackups: pruned.removed };
 }
 
 /** The write path: validate, check for conflicts, back up the current version, write, record meta, prune. Never throws. */

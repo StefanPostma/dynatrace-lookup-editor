@@ -49,3 +49,28 @@ describe('toCsv', () => {
     expect(out).toBe('n,b\r\n1.5,true\r\n');
   });
 });
+
+describe('formula neutralization', () => {
+  const t = (vals: (string | number | null)[]) => ({
+    columns: [{ name: 'v', type: 'string' as const }],
+    rows: vals.map((v) => ({ v })),
+  });
+  it('prefixes an apostrophe to text a spreadsheet would run as a formula', () => {
+    const out = toCsv(t(['=1+1', '+cmd', '-2', '@SUM(A1)', '\tx', "'=x", 'ok', 'a=b']));
+    expect(out.split('\r\n').slice(1, 9)).toEqual(["'=1+1", "'+cmd", "'-2", "'@SUM(A1)", "'\tx", "''=x", 'ok', 'a=b']);
+  });
+  it('quotes a neutralized carriage return as usual', () => {
+    expect(toCsv(t(['\rx'])).split('\r\n')[1]).toBe(`"'\rx"`);
+  });
+  it('leaves numbers alone', () => {
+    const out = toCsv({ columns: [{ name: 'n', type: 'double' }], rows: [{ n: -5 }] });
+    expect(out).toBe('n\r\n-5\r\n');
+  });
+  it('round-trips through parseCsv unchanged', () => {
+    const vals = ['=1+1', '+cmd', '-2', '@x', '\tx', '\rx', "'=x", "''+y", "'plain", 'ok', '', null];
+    expect(parseCsv(toCsv(t(vals))).rows.map((r) => r.v)).toEqual(vals);
+  });
+  it('an apostrophe before ordinary text is kept on import', () => {
+    expect(parseCsv("v\r\n'plain\r\n").rows[0].v).toBe("'plain");
+  });
+});

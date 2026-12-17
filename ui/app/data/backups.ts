@@ -56,3 +56,19 @@ export function restoreOutcome(result: SaveResult): RestoreOutcome {
     reload: result.code === 'CONFLICT',
   };
 }
+
+const STAMP = /\/b(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(\d{3})Z$/;
+
+/** ISO 8601 UTC time encoded in a backup name; null when the name has no stamp. */
+function backupTimeOf(p: string): string | null {
+  const m = STAMP.exec(p);
+  return m ? `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}.${m[7]}Z` : null;
+}
+
+/** Toast text for old backups a save or restore removed to keep the 10 most recent; undefined when none. */
+export function removedBackupsNote(result: SaveResult): string | undefined {
+  const removed = result.ok ? (result.removedBackups ?? []) : [];
+  if (removed.length === 0) return undefined;
+  const times = removed.map((p) => formatLocalTime(backupTimeOf(p) ?? p)).join(', ');
+  return `${removed.length === 1 ? 'The oldest backup was' : `${removed.length} oldest backups were`} removed to keep the 10 most recent: ${times}.`;
+}

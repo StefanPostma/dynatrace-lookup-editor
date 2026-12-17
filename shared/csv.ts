@@ -1,6 +1,18 @@
 import type { Column, LookupTable, Row } from './types';
 
 /**
+ * Text that a spreadsheet would run as a formula: it starts with = + - @, tab or carriage return, possibly
+ * after apostrophes. On export such text gets one extra leading apostrophe, so Excel and similar tools show
+ * it as text; parseCsv removes that apostrophe again, so an export can be imported back unchanged.
+ */
+const FORMULA_START = /^'*[=+\-@\t\r]/;
+
+/** Undoes the apostrophe toCsv puts before text that looks like a formula. */
+function unneutralize(v: string | null): string | null {
+  return v !== null && v.startsWith("'") && FORMULA_START.test(v) ? v.slice(1) : v;
+}
+
+/**
  * RFC 4180 parser. All columns are `string`.
  * An unquoted empty field is null, a quoted empty field ("") is the empty string,
  * so toCsv(parseCsv(x)) keeps the null / '' distinction.
@@ -63,7 +75,7 @@ export function parseCsv(text: string): { columns: Column[]; rows: Row[] } {
   if (pending) endRecord();
 
   if (records.length === 0) throw new Error('Invalid CSV: no header row');
-  const header = records[0].map((h) => h ?? '');
+  const header = records[0].map((h) => unneutralize(h) ?? '');
   if (new Set(header).size !== header.length) throw new Error('Invalid CSV: duplicate column names in header');
   const columns: Column[] = header.map((name) => ({ name, type: 'string' }));
   const rows: Row[] = records.slice(1).map((r, idx) => {
@@ -72,7 +84,8 @@ export function parseCsv(text: string): { columns: Column[]; rows: Row[] } {
     }
     const row: Row = {};
     header.forEach((h, j) => {
-      row[h] = r[j];
+      // defineProperty: a header such as __proto__ must become a plain own key (importCsv refuses it later).
+      Object.defineProperty(row, h, { value: unneutralize(r[j]), enumerable: true, writable: true, configurable: true });
     });
     return row;
   });
@@ -81,12 +94,13 @@ export function parseCsv(text: string): { columns: Column[]; rows: Row[] } {
 
 function field(v: string | number | boolean | null | undefined): string {
   if (v === null || v === undefined) return '';
-  const s = String(v);
+  let s = String(v);
+  if (typeof v === 'string' && FORMULA_START.test(s)) s = `'${s}`;
   if (s === '' || /[",\r\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
   return s;
 }
 
-/** CRLF line endings; null -> empty field, '' -> "". */
+/** CRLF line endings; null -> empty field, '' -> "". Text that looks like a formula is neutralized (see FORMULA_START). */
 export function toCsv(table: LookupTable): string {
   const lines = [table.columns.map((c) => field(c.name)).join(',')];
   for (const r of table.rows) lines.push(table.columns.map((c) => field(r[c.name])).join(','));

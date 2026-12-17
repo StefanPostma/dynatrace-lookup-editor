@@ -15,7 +15,9 @@ export function descriptiveProblem(meta: Pick<LookupMeta, 'displayName' | 'descr
 
 type CellResult = { ok: true; value: Cell } | { ok: false; error: string };
 
-const DOUBLE = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
+// Unambiguous: no two quantifiers can match the same digits, so a failing match stays linear.
+// eslint-disable-next-line security/detect-unsafe-regex -- star height 2 by the heuristic, but linear (see above)
+const DOUBLE = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /**

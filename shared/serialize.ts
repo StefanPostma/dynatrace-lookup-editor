@@ -50,6 +50,8 @@ function normalizeDouble(v: unknown): number {
   return n;
 }
 
+// Linear: each part is fixed-width or ends at a distinct character; safe-regex flags the nested optional group.
+// eslint-disable-next-line security/detect-unsafe-regex
 const TS = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d+))?(Z|[+-]\d{2}:\d{2})$/;
 
 export function normalizeTimestamp(v: unknown): string {

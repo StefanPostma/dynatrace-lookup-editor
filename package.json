@@ -1,6 +1,6 @@
 {
   "name": "lookup-editor",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Edit Grail lookup files with backups and conflict detection",
   "scripts": {
     "build": "dt-app build --optimize --enable-code-splitting",
@@ -24,6 +24,7 @@
     "@dynatrace-sdk/app-utils": "^1.0.2",
     "@dynatrace-sdk/client-query": "^1.29.0",
     "@dynatrace-sdk/client-resource-store": "^2.0.0",
+    "@dynatrace-sdk/http-client": "^1.6.1",
     "@dynatrace-sdk/react-hooks": "^1.15.4",
     "@dynatrace/strato-components": "^3.20.0",
     "@dynatrace/strato-design-tokens": "^1.8.2",

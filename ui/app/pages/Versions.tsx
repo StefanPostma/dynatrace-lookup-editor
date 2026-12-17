@@ -12,7 +12,7 @@ import { isEditablePath } from '../../../shared/paths';
 import { isNoFilePermissionError, isUnknownFileError, runQuery } from '../../../shared/query';
 import type { SaveResult } from '../../../shared/types';
 import { EditableGrid } from '../components/EditableGrid';
-import { formatLocalTime, restoreOutcome } from '../data/backups';
+import { formatLocalTime, removedBackupsNote, restoreOutcome } from '../data/backups';
 import { callFunction } from '../data/callFunction';
 import { csvFileName, downloadText } from '../data/download';
 import { modelFromTable, modelToTable } from '../data/editorModel';
@@ -148,7 +148,11 @@ export function Versions({ path }: { path: string }) {
       return;
     }
     for (const w of outcome.warnings) showToast({ type: 'warning', title: 'Restored with a warning', message: w, lifespan: 'infinite' });
-    showToast({ type: 'success', title: 'Version restored', message: `${path} now has the selected version.` });
+    showToast({
+      type: 'success',
+      title: 'Version restored',
+      message: [`${path} now has the selected version.`, removedBackupsNote(result)].filter(Boolean).join(' '),
+    });
     navigate(`/edit${path}`);
   };
 

@@ -23,6 +23,7 @@ import {
   renameDraftColumn,
   type Drafts,
 } from '../data/cellDrafts';
+import { removedBackupsNote } from '../data/backups';
 import { callFunction } from '../data/callFunction';
 import { csvFileName, downloadText } from '../data/download';
 import {
@@ -360,7 +361,7 @@ export function Editor({ path, initialNew }: { path: string; initialNew: NewLook
       doReload();
       return;
     }
-    showToast({ type: 'success', title: 'Lookup saved' });
+    showToast({ type: 'success', title: 'Lookup saved', message: removedBackupsNote(result) });
     setSession((s) =>
       s
         ? {

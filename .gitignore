@@ -45,3 +45,8 @@ Thumbs.db
 # app-settings plugin local files
 /settings/local-mock-data/secrets.json
 /settings/local-mock-data/persistence/
+
+# Local environment files and secrets
+.env
+.env.*
+!.env.example

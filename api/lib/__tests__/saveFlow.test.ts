@@ -334,7 +334,7 @@ describe('saveFlow: success', () => {
     const req = await request();
     const res = await saveFlow(req, deps);
     const savedMeta = { ...req.meta, columns: req.table.columns, deletedAt: undefined };
-    expect(res).toEqual({ ok: true, versionHash: await versionHash(req.table, savedMeta), warnings: [] });
+    expect(res).toEqual({ ok: true, versionHash: await versionHash(req.table, savedMeta), warnings: [], removedBackups: [] });
     expect(calls).toEqual([
       'testPattern',
       `info ${PATH}`,
@@ -400,7 +400,16 @@ describe('saveFlow: prune', () => {
     const res = await saveFlow(await request(), deps);
     expect(deps.grail.listFiles).toHaveBeenCalledWith(backupDir(PATH) + '/');
     expect(deps.deleteFile.mock.calls).toEqual([[backups[0]], [backups[1]]]);
-    expect(res).toMatchObject({ ok: true, warnings: [] });
+    expect(res).toMatchObject({ ok: true, warnings: [], removedBackups: [backups[0], backups[1]] });
+  });
+
+  it('backups stamped in the future are neither counted nor deleted', async () => {
+    const { deps } = makeDeps();
+    const future = [`${backupDir(PATH)}/b20990101T000000000Z`, `${backupDir(PATH)}/b20990102T000000000Z`];
+    deps.grail.listFiles.mockResolvedValue([...future, ...backups.slice(0, 10)]);
+    const res = await saveFlow(await request(), deps);
+    expect(deps.deleteFile).not.toHaveBeenCalled();
+    expect(res).toMatchObject({ ok: true, removedBackups: [] });
   });
 
   it('ignores backups of nested lookups: never deleted, not counted toward keep', async () => {

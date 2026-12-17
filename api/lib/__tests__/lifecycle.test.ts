@@ -402,6 +402,7 @@ describe('cleanupFlow', () => {
   const RECENT = '/lookups/team/recent';
   const ALIVE = '/lookups/team/alive';
   const NEVER = '/lookups/team/never';
+  const ALL = { paths: [OLD, RECENT, ALIVE, NEVER] };
   const oldB = (n: number) => `${backupDir(OLD)}/b2026100${n}T000000000Z`;
   const t = backupTable();
 
@@ -434,8 +435,12 @@ describe('cleanupFlow', () => {
   it('removes only backups and meta of lookups deleted more than 30 days ago', async () => {
     const world = cleanupWorld();
     const { deps } = makeDeps(world);
-    const res = await cleanupFlow(deps);
-    expect(res).toEqual({ removed: [oldB(1), oldB(2), metaPath(OLD)], warnings: [] });
+    const res = await cleanupFlow(ALL, deps);
+    expect(res).toEqual({
+      expired: [{ path: OLD, deletedAt: '2026-11-01T00:00:00.000Z', files: [oldB(1), oldB(2), metaPath(OLD)] }],
+      removed: [oldB(1), oldB(2), metaPath(OLD)],
+      warnings: [],
+    });
     expect(deps.deleteFile.mock.calls.map((c) => c[0])).toEqual([oldB(1), oldB(2), metaPath(OLD)]);
     expect(world.files.has(`${backupDir(OLD)}/sub/b20261001T000000000Z`)).toBe(true);
   });
@@ -444,7 +449,7 @@ describe('cleanupFlow', () => {
     const world = cleanupWorld();
     const { deps } = makeDeps(world);
     deps.deleteFile.mockRejectedValue(httpError(403));
-    const res = await cleanupFlow(deps);
+    const res = await cleanupFlow(ALL, deps);
     expect(res.removed).toEqual([]);
     expect(res.warnings).toEqual([expect.stringMatching(/storage:files:delete/)]);
     expect(deps.deleteFile).toHaveBeenCalledTimes(1);
@@ -458,7 +463,7 @@ describe('cleanupFlow', () => {
       if (p === OLD) throw new Error('flaky');
       return world.metas.get(p) ?? null;
     });
-    const res = await cleanupFlow(deps);
+    const res = await cleanupFlow(ALL, deps);
     expect(res.removed).toEqual([`${backupDir(RECENT)}/b20261201T000000000Z`, metaPath(RECENT)]);
     expect(res.warnings).toEqual([expect.stringMatching(/flaky/)]);
   });
@@ -466,14 +471,14 @@ describe('cleanupFlow', () => {
   it('listing failure -> warning, never throws', async () => {
     const { deps } = makeDeps(cleanupWorld());
     deps.grail.listFileInfos.mockRejectedValueOnce(new Error('down'));
-    expect(await cleanupFlow(deps)).toEqual({ removed: [], warnings: [expect.stringMatching(/down/)] });
+    expect(await cleanupFlow(ALL, deps)).toEqual({ expired: [], removed: [], warnings: [expect.stringMatching(/down/)] });
   });
 
   it('never stamps or removes a lookup that looks gone without a recorded deletion', async () => {
     // A lookup can look gone only because the caller may not read it; only deleteFlow records deletions.
     const world = cleanupWorld();
     const { deps } = makeDeps(world);
-    const res = await cleanupFlow(deps);
+    const res = await cleanupFlow(ALL, deps);
     expect(res.warnings).toEqual([]);
     expect(world.metas.get(NEVER)).toEqual({ lookupField: 'ip' });
     expect(world.files.has(metaPath(NEVER))).toBe(true);
@@ -484,7 +489,7 @@ describe('cleanupFlow', () => {
     const world = cleanupWorld();
     world.metas.set(NEVER, { lookupField: 'ip', deletedAt: '2026-12-10T00:00:00.000Z' });
     const { deps } = makeDeps(world);
-    await cleanupFlow(deps);
+    await cleanupFlow(ALL, deps);
     expect(deps.meta.writeMeta).not.toHaveBeenCalled();
     expect(world.metas.get(NEVER)?.deletedAt).toBe('2026-12-10T00:00:00.000Z');
   });
@@ -505,14 +510,69 @@ describe('cleanupFlow', () => {
     world.files.set(metaPath(RECENT), t);
     world.metas.set(RECENT, { lookupField: 'ip', deletedAt: '2026-12-01T00:00:00.000Z' });
     const { deps } = makeDeps(world);
-    const res = await cleanupFlow(deps);
-    expect(res.removed).toEqual([oldB(1), metaPath(OLD)]);
+    const res = await cleanupFlow({ dryRun: true }, deps);
+    expect(res.removed).toEqual([]);
+    expect(res.expired.map((e) => e.files)).toEqual([[oldB(1), metaPath(OLD)]]);
     expect(deps.grail.listFileInfos).toHaveBeenCalledTimes(1);
     expect(deps.grail.listFileInfos).toHaveBeenCalledWith('/lookups/');
     expect(deps.grail.listFiles).not.toHaveBeenCalled();
     expect(deps.grail.loadLookup).not.toHaveBeenCalled();
     expect(deps.meta.readMeta).toHaveBeenCalledTimes(2);
     expect(deps.grail.fileInfo.mock.calls.length).toBeLessThanOrEqual(2);
+  });
+});
+
+describe('cleanupFlow: explicit and previewed', () => {
+  const OLD = '/lookups/team/old';
+  const OTHER = '/lookups/team/other';
+  const t = backupTable();
+  const b = (p: string) => `${backupDir(p)}/b20261001T000000000Z`;
+  const world = (): World => ({
+    files: new Map<string, LookupTable>([
+      [b(OLD), t],
+      [metaPath(OLD), t],
+      [b(OTHER), t],
+      [metaPath(OTHER), t],
+    ]),
+    metas: new Map<string, LookupMeta>([
+      [OLD, { lookupField: 'ip', deletedAt: '2026-11-01T00:00:00.000Z' }],
+      [OTHER, { lookupField: 'ip', deletedAt: '2026-11-02T00:00:00.000Z' }],
+    ]),
+  });
+
+  it('dry run lists what would go and deletes nothing', async () => {
+    const { deps } = makeDeps(world());
+    const res = await cleanupFlow({ dryRun: true }, deps);
+    expect(res.expired.map((e) => e.path).sort()).toEqual([OLD, OTHER]);
+    expect(res.removed).toEqual([]);
+    expect(deps.deleteFile).not.toHaveBeenCalled();
+  });
+
+  it('removes only the lookups named in paths', async () => {
+    const w = world();
+    const { deps } = makeDeps(w);
+    const res = await cleanupFlow({ paths: [OLD] }, deps);
+    expect(res.removed).toEqual([b(OLD), metaPath(OLD)]);
+    expect(w.files.has(b(OTHER))).toBe(true);
+  });
+
+  it('without paths nothing is removed', async () => {
+    for (const req of [undefined, {}, { paths: 'x' as unknown as string[] }, { paths: [1 as unknown as string] }]) {
+      const { deps } = makeDeps(world());
+      const res = await cleanupFlow(req, deps);
+      expect(res.removed).toEqual([]);
+      expect(res.warnings).toEqual([expect.stringMatching(/No lookups were selected/)]);
+      expect(deps.deleteFile).not.toHaveBeenCalled();
+    }
+  });
+
+  it('a named lookup is checked again: not expired anymore -> kept', async () => {
+    const w = world();
+    w.metas.set(OLD, { lookupField: 'ip', deletedAt: '2026-12-10T00:00:00.000Z' });
+    const { deps } = makeDeps(w);
+    const res = await cleanupFlow({ paths: [OLD] }, deps);
+    expect(res.removed).toEqual([]);
+    expect(deps.deleteFile).not.toHaveBeenCalled();
   });
 });
 

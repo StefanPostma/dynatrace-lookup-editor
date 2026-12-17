@@ -47,5 +47,6 @@ export type SaveErrorCode =
   | 'FAILED';
 
 export type SaveResult =
-  | { ok: true; versionHash: string; warnings: string[] }
+  /** removedBackups: old backups deleted because more than 10 are kept (save and restore only). */
+  | { ok: true; versionHash: string; warnings: string[]; removedBackups?: string[] }
   | { ok: false; code: SaveErrorCode; message: string };

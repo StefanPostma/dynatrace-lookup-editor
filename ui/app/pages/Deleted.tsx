@@ -6,10 +6,11 @@ import { MessageContainer } from '@dynatrace/strato-components/content';
 import { Modal } from '@dynatrace/strato-components/overlays';
 import { showToast } from '@dynatrace/strato-components/notifications';
 import { DataTable, DataTableDefaultCell, type DataTableColumnDef } from '@dynatrace/strato-components/tables';
-import { Link, Paragraph } from '@dynatrace/strato-components/typography';
+import { Link, List, Paragraph, Text } from '@dynatrace/strato-components/typography';
 import type { SaveResult } from '../../../shared/types';
 import { formatLocalTime, newestBackup, removalDate, restoreOutcome } from '../data/backups';
 import { callFunction } from '../data/callFunction';
+import { cleanupSummary, previewCleanup, runCleanup, type ExpiredLookup } from '../data/cleanup';
 import { useDeletedLookups, type BackupItem, type DeletedItem } from '../data/useBackups';
 import { AccentButton } from '../components/AccentButton';
 
@@ -26,11 +27,11 @@ const columns: DataTableColumnDef<DeletedItem>[] = [
   },
   {
     id: 'removedOn',
-    header: 'Removed on (local time)',
+    header: 'Removable from (local time)',
     accessor: (r) => (r.deletedAt ? (removalDate(r.deletedAt) ?? '') : ''),
     width: 220,
-    // No recorded deletion (deleted outside the app): the backups are never removed automatically.
-    cell: ({ value }) => <DataTableDefaultCell>{value ? formatLocalTime(String(value)) : 'not automatically'}</DataTableDefaultCell>,
+    // No recorded deletion (deleted outside the app): the app never removes these backups.
+    cell: ({ value }) => <DataTableDefaultCell>{value ? formatLocalTime(String(value)) : 'not by this app'}</DataTableDefaultCell>,
   },
   { id: 'backups', header: 'Backups', accessor: (r) => r.backups, columnType: 'number', width: 100 },
 ];
@@ -41,6 +42,40 @@ export const Deleted = () => {
   const [target, setTarget] = useState<DeletedItem | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Expired lookups shown for confirmation; null when the dialog is closed. */
+  const [expired, setExpired] = useState<ExpiredLookup[] | null>(null);
+
+  const openCleanup = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const preview = await previewCleanup();
+      if (preview.warnings.length > 0) setError(preview.warnings.join('\n'));
+      setExpired(preview.expired);
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const removeExpired = async (items: ExpiredLookup[]) => {
+    setExpired(null);
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await runCleanup(items.map((i) => i.path));
+      if (result.warnings.length > 0) setError(result.warnings.join('\n'));
+      if (result.removed.length > 0) {
+        showToast({ type: 'success', title: 'Expired backups removed', message: cleanupSummary(result), lifespan: 'infinite' });
+      }
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+      void reload();
+    }
+  };
 
   const restore = async (item: DeletedItem) => {
     setTarget(null);
@@ -85,9 +120,16 @@ export const Deleted = () => {
           </Link>
         </TitleBar.Navigation>
         <TitleBar.Title>Deleted lookups</TitleBar.Title>
-        <TitleBar.Subtitle>Deleted lookups can be restored until their backups are removed, 30 days after deletion</TitleBar.Subtitle>
+        <TitleBar.Subtitle>
+          Deleted lookups can be restored until their backups are removed. Backups can be removed 30 days after deletion.
+        </TitleBar.Subtitle>
         <TitleBar.Action style={{ flexShrink: 0 }}>
-          <Button onClick={() => void reload()}>Refresh</Button>
+          <Flex gap={8}>
+            <Button disabled={busy} onClick={() => void openCleanup()}>
+              Remove expired backups
+            </Button>
+            <Button onClick={() => void reload()}>Refresh</Button>
+          </Flex>
         </TitleBar.Action>
       </TitleBar>
 
@@ -99,7 +141,7 @@ export const Deleted = () => {
       )}
       {error && (
         <MessageContainer variant="critical" onDismiss={() => setError(null)}>
-          <MessageContainer.Title>Restore failed</MessageContainer.Title>
+          <MessageContainer.Title>Something went wrong</MessageContainer.Title>
           <MessageContainer.Description>{error}</MessageContainer.Description>
         </MessageContainer>
       )}
@@ -141,6 +183,46 @@ export const Deleted = () => {
           }
         >
           <Paragraph>{target.path} is restored from its most recent backup.</Paragraph>
+        </Modal>
+      )}
+
+      {expired && (
+        <Modal
+          show
+          title="Remove expired backups?"
+          size="medium"
+          onDismiss={() => setExpired(null)}
+          footer={
+            <Flex justifyContent="flex-end" gap={8}>
+              <Button onClick={() => setExpired(null)}>{expired.length === 0 ? 'Close' : 'Cancel'}</Button>
+              {expired.length > 0 && (
+                <Button variant="accent" color="critical" onClick={() => void removeExpired(expired)}>
+                  Remove
+                </Button>
+              )}
+            </Flex>
+          }
+        >
+          {expired.length === 0 ? (
+            <Paragraph>No lookup was deleted more than 30 days ago, so there is nothing to remove.</Paragraph>
+          ) : (
+            <Flex flexDirection="column" gap={8}>
+              <Paragraph>
+                These lookups were deleted more than 30 days ago. Their backups are removed for good; the lookups can then no
+                longer be restored.
+              </Paragraph>
+              <List>
+                {expired.map((e) => (
+                  <Text key={e.path}>
+                    {e.path}: deleted {formatLocalTime(e.deletedAt)}, {e.files.length} file{e.files.length === 1 ? '' : 's'}
+                  </Text>
+                ))}
+              </List>
+              <Paragraph>
+                Check that the deletion dates are what you expect. Anyone who can write to a folder can change them.
+              </Paragraph>
+            </Flex>
+          )}
         </Modal>
       )}
     </Flex>

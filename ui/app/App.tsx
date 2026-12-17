@@ -1,12 +1,11 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { Route, Routes, Link as RouterLink } from 'react-router-dom';
 import { Flex, PageLayout } from '@dynatrace/strato-components/layouts';
 import { MessageContainer } from '@dynatrace/strato-components/content';
-import { showToast, ToastContainer } from '@dynatrace/strato-components/notifications';
+import { ToastContainer } from '@dynatrace/strato-components/notifications';
 import { Link } from '@dynatrace/strato-components/typography';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
-import { runCleanupOnce } from './data/cleanup';
 import { Deleted } from './pages/Deleted';
 import { EditorRoute } from './pages/Editor';
 import { Overview } from './pages/Overview';
@@ -24,12 +23,6 @@ const NotFound = () => (
 );
 
 export const App = () => {
-  useEffect(() => {
-    runCleanupOnce((message) =>
-      showToast({ type: 'critical', title: 'Cleaning up old backups failed', message, lifespan: 'infinite' }),
-    );
-  }, []);
-
   return (
     <PageLayout>
       <PageLayout.Header>

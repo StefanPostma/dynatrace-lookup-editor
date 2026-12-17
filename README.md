@@ -13,7 +13,7 @@ A free app by [Quadero](https://quadero.com/). We believe in helping each other 
 - Edit the display name and description of a lookup.
 - Create a lookup from a list of columns or from a CSV file; import and export CSV.
 - Automatic backup before every save or delete; restore any of the last 10 versions.
-- Restore deleted lookups for 30 days.
+- Restore deleted lookups; their backups can be removed 30 days after deletion.
 
 ![Earlier versions of a lookup, ready to preview and restore](docs/screenshots/versions.png)
 
@@ -22,7 +22,7 @@ A free app by [Quadero](https://quadero.com/). We believe in helping each other 
 You need Node.js and permission to install apps in the environment.
 
 ```bash
-npm install
+npm ci
 npx dt-app deploy --environment-url https://<your-environment-id>.apps.dynatrace.com/
 ```
 
@@ -38,6 +38,7 @@ ALLOW storage:files:read, storage:files:write, storage:files:delete WHERE storag
 
 - Read is enough to browse and export.
 - Backups are stored next to the lookup, in a `_lookup_editor_backups` folder in the same folder: the backups of `/lookups/hr/staff` are in `/lookups/hr/_lookup_editor_backups/staff/`. A policy on `/lookups/hr/` therefore covers the backups too.
+- Grant write and delete together, on the same folders. Someone who can write but not delete can still place files in a backup folder that influence which backups are removed.
 
 ## Good to know
 
@@ -45,18 +46,22 @@ ALLOW storage:files:read, storage:files:write, storage:files:delete WHERE storag
 - **Column types:** string, long, double, boolean and timestamp. Lookups with other types open read-only.
 - **Key column:** values must be unique and not empty.
 - **Conflicts:** if someone else changed the lookup since you opened it, your save is refused. Reload, or export your version as CSV first.
-- **Cleanup:** backups of lookups deleted in the app are removed 30 days later, the next time someone opens the app. Backups of lookups deleted outside the app are kept until you remove them.
-- **Privacy:** backups are extra copies of the data. If lookups contain personal data, have the retention (10 versions, 30 days after deletion) confirmed by your data protection officer.
-- **CSV export** writes values exactly as stored; a spreadsheet may treat values starting with `=`, `+`, `-` or `@` as formulas.
+- **Cleanup:** backups are never removed in the background. Each save keeps the 10 most recent versions and tells you when an older one was removed. On the Deleted lookups page, **Remove expired backups** shows the lookups deleted in the app more than 30 days ago and removes their backups only after you confirm. Backups of lookups deleted outside the app are kept until you remove them.
+- **Privacy:** backups are extra copies of the data. If lookups contain personal data, have the retention confirmed by your data protection officer: 10 versions per lookup, and after a deletion the backups stay until someone removes them, at the earliest 30 days later.
+- **CSV export:** text that a spreadsheet would run as a formula (starting with `=`, `+`, `-`, `@`, a tab or a carriage return) gets a leading `'`. Importing the file in the Lookup Editor removes that `'` again, so an export can be imported back unchanged. Other tools see the `'` as part of the value.
 
 ## Upgrading from 0.1.x
 
 Version 0.2.0 stores backups in each lookup's own folder instead of one central folder. Backups made by 0.1.x for lookups in a subfolder (`/lookups/_lookup_editor_backups/<folder>/...`) are no longer used; delete them by hand when you no longer need them.
 
+## Upgrading from 0.2.x
+
+Version 0.3.0 no longer removes expired backups automatically when the app opens. Use **Remove expired backups** on the Deleted lookups page instead.
+
 ## Development
 
 ```bash
-npm install
+npm ci
 npm run start   # dev server; set DT_APP_ENVIRONMENT_URL or environmentUrl in app.config.json first
 npm run test
 npm run lint

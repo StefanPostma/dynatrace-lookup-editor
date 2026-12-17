@@ -29,8 +29,24 @@ export interface RestoreRequest {
   expectedHash: string | null;
 }
 
+export interface CleanupRequest {
+  /** true: only report what would be removed. */
+  dryRun?: boolean;
+  /** Without dryRun: the lookups (as shown in the preview) whose expired backups may be removed. Required. */
+  paths?: string[];
+}
+
+export interface ExpiredLookup {
+  path: string;
+  deletedAt: string;
+  /** Backups and the _meta file that are removed for this lookup. */
+  files: string[];
+}
+
 export interface CleanupResult {
-  /** Files deleted: backups and _meta files of lookups deleted more than 30 days ago. */
+  /** Lookups deleted more than 30 days ago whose backups are (dry run) or were up for removal. */
+  expired: ExpiredLookup[];
+  /** Files deleted: backups and _meta files. Always empty for a dry run. */
   removed: string[];
   warnings: string[];
 }
@@ -202,50 +218,72 @@ async function scanLookups(deps: LifecycleDeps): Promise<LookupScan> {
 
 const stillAbsent = async (path: string, deps: LifecycleDeps) => (await deps.grail.fileInfo(path)) === null;
 
-async function cleanupOne(path: string, files: string[], deps: LifecycleDeps, removed: string[]): Promise<void> {
+/** The files to remove for one lookup, or null when its backups must stay. */
+async function expiredOne(path: string, files: string[], deps: LifecycleDeps): Promise<ExpiredLookup | null> {
   const meta = await deps.meta.readMeta(path);
   // Only deletions recorded by deleteFlow count. A lookup can also look gone because the caller may not read
   // it; acting on that would remove the backups of a lookup that still exists. Lookups deleted outside the
   // app therefore keep their backups until they are restored or removed by hand.
-  if (!meta?.deletedAt) return;
-  if (!isOrphanExpired(meta, deps.now())) return;
-  if (!(await stillAbsent(path, deps))) return; // exists again: never touch
-  for (const p of [...ownBackups(path, files), metaPath(path)]) {
+  if (!meta?.deletedAt) return null;
+  if (!isOrphanExpired(meta, deps.now())) return null;
+  if (!(await stillAbsent(path, deps))) return null; // exists again: never touch
+  return { path, deletedAt: meta.deletedAt, files: [...ownBackups(path, files), metaPath(path)] };
+}
+
+async function removeOne(item: ExpiredLookup, deps: LifecycleDeps, removed: string[]): Promise<void> {
+  for (const p of item.files) {
     try {
       await deps.deleteFile(p);
     } catch (e) {
       if (isForbidden(e)) throw new StopCleanup('Expired backups were not removed: missing storage:files:delete');
-      throw e; // _meta is kept, so the next cleanup retries this lookup
+      throw e; // _meta is last and kept, so a next cleanup retries this lookup
     }
     removed.push(p);
   }
 }
 
 /**
- * Deletes backups and _meta of lookups deleted more than 30 days ago, and stamps a deletion time on
- * the _meta of lookups that are gone without one. Errors become warnings; never throws.
+ * Finds the backups and _meta of lookups deleted through the app more than 30 days ago. With dryRun it only
+ * reports them; otherwise it removes them, but only for the lookups listed in `paths` (the ones the user saw
+ * in the preview), each checked again first. Errors become warnings; never throws.
+ *
+ * This runs only when a user asks for it. The deletion time sits in a _meta file that anyone with write access
+ * to the folder can change, so removal must never happen unseen on behalf of someone with delete access.
  */
-export async function cleanupFlow(deps: LifecycleDeps): Promise<CleanupResult> {
+export async function cleanupFlow(req: CleanupRequest | undefined, deps: LifecycleDeps): Promise<CleanupResult> {
+  const expired: ExpiredLookup[] = [];
   const removed: string[] = [];
   const warnings: string[] = [];
+  const dryRun = req?.dryRun === true;
+  let allowed: Set<string> | null = null;
+  if (!dryRun) {
+    if (!Array.isArray(req?.paths) || !req.paths.every((p) => typeof p === 'string')) {
+      return { expired, removed, warnings: ['No lookups were selected, so no backups were removed.'] };
+    }
+    allowed = new Set(req.paths);
+  }
   let scan: LookupScan;
   try {
     scan = await scanLookups(deps);
   } catch (e) {
-    return { removed, warnings: [`Backups were not cleaned up: ${reason(e)}`] };
+    return { expired, removed, warnings: [`Expired backups could not be listed: ${reason(e)}`] };
   }
   for (const path of scan.absent) {
+    if (allowed && !allowed.has(path)) continue;
     try {
-      await cleanupOne(path, scan.backupFiles, deps, removed);
+      const item = await expiredOne(path, scan.backupFiles, deps);
+      if (!item) continue;
+      expired.push(item);
+      if (!dryRun) await removeOne(item, deps, removed);
     } catch (e) {
       if (e instanceof StopCleanup) {
         warnings.push(e.message);
         break;
       }
-      warnings.push(`Backups of ${path} were not cleaned up: ${reason(e)}`);
+      warnings.push(`Backups of ${path} were not ${dryRun ? 'checked' : 'removed'}: ${reason(e)}`);
     }
   }
-  return { removed, warnings };
+  return { expired, removed, warnings };
 }
 
 async function listDeleted(deps: LifecycleDeps): Promise<DeletedLookupItem[]> {

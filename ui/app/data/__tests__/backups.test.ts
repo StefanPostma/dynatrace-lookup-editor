@@ -2,6 +2,7 @@ import { RETENTION_DAYS } from '../../../../shared/retention';
 import {
   formatLocalTime,
   newestBackup,
+  removedBackupsNote,
   removalDate,
   restoreFailureText,
   restoreOutcome,
@@ -65,5 +66,29 @@ describe('restoreOutcome', () => {
   it('maps other errors without reload', () => {
     const o = restoreOutcome({ ok: false, code: 'FAILED', message: 'm' });
     expect(o).toMatchObject({ kind: 'error', code: 'FAILED', reload: false });
+  });
+});
+
+describe('removedBackupsNote', () => {
+  it('is undefined when nothing was removed or the save failed', () => {
+    expect(removedBackupsNote({ ok: true, versionHash: 'h', warnings: [] })).toBeUndefined();
+    expect(removedBackupsNote({ ok: true, versionHash: 'h', warnings: [], removedBackups: [] })).toBeUndefined();
+    expect(removedBackupsNote({ ok: false, code: 'FAILED', message: 'x' })).toBeUndefined();
+  });
+  it('names the removed backups by time', () => {
+    const one = removedBackupsNote({
+      ok: true,
+      versionHash: 'h',
+      warnings: [],
+      removedBackups: ['/lookups/_lookup_editor_backups/a/b20261216T101500123Z'],
+    });
+    expect(one).toMatch(/^The oldest backup was removed to keep the 10 most recent: .*2026/);
+    const two = removedBackupsNote({
+      ok: true,
+      versionHash: 'h',
+      warnings: [],
+      removedBackups: ['/x/b20261216T101500123Z', '/x/b20261217T101500123Z'],
+    });
+    expect(two).toMatch(/^2 oldest backups were removed/);
   });
 });

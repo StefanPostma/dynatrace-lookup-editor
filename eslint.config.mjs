@@ -73,9 +73,13 @@ export default defineConfig([
       tseslint.configs.recommendedTypeChecked,
       react.configs.flat.recommended,
       nounsanitized.configs.recommended,
+      security.configs.recommended,
     ],
     rules: {
       "no-eval": "error",
+      // Flags every obj[key]. Keys here are column names checked by isValidColumnName (which refuses
+      // __proto__, constructor and prototype) or typed constants, so it only adds noise.
+      "security/detect-object-injection": "off",
       "@typescript-eslint/no-floating-promises": "warn",
       "@typescript-eslint/no-deprecated": "error",
       "react-hooks/rules-of-hooks": "error",
@@ -126,9 +130,13 @@ export default defineConfig([
       tseslint.configs.recommendedTypeChecked,
       react.configs.flat.recommended,
       nounsanitized.configs.recommended,
+      security.configs.recommended,
     ],
     rules: {
       "no-eval": "error",
+      // Flags every obj[key]. Keys here are column names checked by isValidColumnName (which refuses
+      // __proto__, constructor and prototype) or typed constants, so it only adds noise.
+      "security/detect-object-injection": "off",
       "@typescript-eslint/no-floating-promises": "warn",
       "@typescript-eslint/no-deprecated": "error",
       "@typescript-eslint/no-unsafe-member-access": "warn",

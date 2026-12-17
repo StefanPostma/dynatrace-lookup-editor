@@ -37,3 +37,17 @@ describe('isOrphanExpired', () => {
   it('false without deletedAt', () => expect(isOrphanExpired({ lookupField: 'k' }, now)).toBe(false));
   it('false on unparsable deletedAt', () => expect(isOrphanExpired({ lookupField: 'k', deletedAt: 'x' }, now)).toBe(false));
 });
+
+describe('backupsToPrune with future stamps', () => {
+  const now = new Date(Date.UTC(2026, 0, 1, 0, 1, 0));
+  it('ignores backups stamped more than 5 minutes after now: not counted, not returned', () => {
+    const real = mk(10);
+    const future = [backupPath('/lookups/a/b', new Date(Date.UTC(2030, 0, 1))), backupPath('/lookups/a/b', new Date(Date.UTC(2099, 0, 1)))];
+    expect(backupsToPrune([...future, ...real], 10, now)).toEqual([]);
+    expect(backupsToPrune([...future, ...mk(11)], 10, now)).toEqual([mk(11)[0]]);
+  });
+  it('allows a few minutes of clock skew', () => {
+    const soon = backupPath('/lookups/a/b', new Date(now.getTime() + 4 * 60_000));
+    expect(backupsToPrune([soon, ...mk(10)], 10, now)).toEqual([mk(10)[0]]);
+  });
+});
