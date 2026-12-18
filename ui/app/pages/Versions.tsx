@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
 import { Flex, TitleBar } from '@dynatrace/strato-components/layouts';
 import { Button } from '@dynatrace/strato-components/buttons';
-import { MessageContainer, ProgressCircle } from '@dynatrace/strato-components/content';
+import { MessageContainer } from '@dynatrace/strato-components/content';
 import { Modal } from '@dynatrace/strato-components/overlays';
 import { showToast } from '@dynatrace/strato-components/notifications';
 import { DataTable, DataTableDefaultCell, type DataTableColumnDef } from '@dynatrace/strato-components/tables';
@@ -11,6 +11,7 @@ import { toCsv } from '../../../shared/csv';
 import { isEditablePath } from '../../../shared/paths';
 import { isNoFilePermissionError, isUnknownFileError, runQuery } from '../../../shared/query';
 import type { SaveResult } from '../../../shared/types';
+import { DelayedProgress } from '../components/DelayedProgress';
 import { EditableGrid } from '../components/EditableGrid';
 import { formatLocalTime, removedBackupsNote, restoreOutcome } from '../data/backups';
 import { callFunction } from '../data/callFunction';
@@ -234,7 +235,7 @@ export function Versions({ path }: { path: string }) {
               <MessageContainer.Description>{restoreBlock}</MessageContainer.Description>
             </MessageContainer>
           )}
-          {preview?.state === 'loading' && <ProgressCircle aria-label="Loading preview" />}
+          {preview?.state === 'loading' && <DelayedProgress label="Loading preview" />}
           {preview?.state === 'error' && (
             <MessageContainer variant="critical">
               <MessageContainer.Title>The preview could not be loaded</MessageContainer.Title>

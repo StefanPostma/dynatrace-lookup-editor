@@ -37,6 +37,7 @@ ALLOW storage:files:read, storage:files:write, storage:files:delete WHERE storag
 ```
 
 - Read is enough to browse and export.
+- If saving shows "No permission to upload a file" (HTTP 403), the app scopes are fine but your user or group has no policy granting `storage:files:write`. Ask an administrator to bind the policy above.
 - Backups are stored next to the lookup, in a `_lookup_editor_backups` folder in the same folder: the backups of `/lookups/hr/staff` are in `/lookups/hr/_lookup_editor_backups/staff/`. A policy on `/lookups/hr/` therefore covers the backups too.
 - Grant write and delete together, on the same folders. Someone who can write but not delete can still place files in a backup folder that influence which backups are removed.
 
@@ -57,6 +58,10 @@ Version 0.2.0 stores backups in each lookup's own folder instead of one central 
 ## Upgrading from 0.2.x
 
 Version 0.3.0 no longer removes expired backups automatically when the app opens. Use **Remove expired backups** on the Deleted lookups page instead.
+
+## Design notes
+
+Design-guideline improvements and how they were tested: see [docs/design-review.md](docs/design-review.md).
 
 ## Development
 

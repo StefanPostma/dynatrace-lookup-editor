@@ -20,16 +20,27 @@ export function parseColumnSpec(text: string): Column[] {
   return columns;
 }
 
-export function validateNewLookup(req: { path: string; columns: Column[]; lookupField: string }): string[] {
-  const errors: string[] = [];
+/** The input a validation error belongs to, so the UI can show it directly below that input. */
+export type NewLookupField = 'path' | 'columns' | 'key';
+
+export interface NewLookupError {
+  field: NewLookupField;
+  message: string;
+}
+
+export function validateNewLookup(req: { path: string; columns: Column[]; lookupField: string }): NewLookupError[] {
+  const errors: NewLookupError[] = [];
   if (!isValidLookupPath(req.path)) {
-    errors.push(
-      'Invalid path: it must start with /lookups/, contain only letters, digits, - _ . / and end with a letter or digit',
-    );
+    errors.push({
+      field: 'path',
+      message:
+        'Invalid path: it must start with /lookups/, contain only letters, digits, - _ . / and end with a letter or digit',
+    });
   } else if (!isEditablePath(req.path)) {
-    errors.push('This path cannot be edited (Dynatrace or backup location)');
+    errors.push({ field: 'path', message: 'This path cannot be edited (Dynatrace or backup location)' });
   }
-  if (req.columns.length === 0) errors.push('Add at least one column');
-  else if (!req.columns.some((c) => c.name === req.lookupField)) errors.push('The key column must be one of the columns');
+  if (req.columns.length === 0) errors.push({ field: 'columns', message: 'Add at least one column' });
+  else if (!req.columns.some((c) => c.name === req.lookupField))
+    errors.push({ field: 'key', message: 'The key column must be one of the columns' });
   return errors;
 }

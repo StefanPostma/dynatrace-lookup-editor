@@ -21,6 +21,7 @@ import { Button } from "@dynatrace/strato-components/buttons";
 import { Flex } from "@dynatrace/strato-components/layouts";
 import { Text } from "@dynatrace/strato-components/typography";
 import Colors from "@dynatrace/strato-design-tokens/colors";
+import Spacings from "@dynatrace/strato-design-tokens/spacings";
 import type { Cell, Column } from "../../../shared/types";
 import type { CellDraft } from "../data/cellDrafts";
 import { cellKey, type EditorRow } from "../data/editorModel";
@@ -92,8 +93,8 @@ const EditableCell = memo(function EditableCell({
         gap={4}
         style={{
           width: "100%",
-          minHeight: 32,
-          paddingInline: 8,
+          minHeight: Spacings.Size32,
+          paddingInline: Spacings.Size8,
           boxSizing: "border-box",
           background: ctx.changed.has(key)
             ? Colors.Background.Container.Warning.Default
@@ -136,7 +137,7 @@ const EditableCell = memo(function EditableCell({
     >
       <FormField>
         <TextInput
-          aria-label={`${column.name}, row ${rowId}`}
+          aria-label={`${column.name}, row ${rowId}${changed ? ", changed" : ""}`}
           value={draft ? draft.text : displayText(value)}
           placeholder={isNull ? "null" : undefined}
           readOnly={ctx.readOnly}
@@ -177,6 +178,12 @@ interface EditableGridProps {
   /** Opens the multi-line editor. Without it, multi-line values can only be viewed (read-only dialog). */
   onEditText?: (rowId: string, column: string) => void;
   onDeleteRow: (rowId: string) => void;
+  /** Deletes the selected rows; shown above the table while rows are selected. */
+  onDeleteRows?: (rowIds: string[]) => void;
+  /** Exports the current contents; shown as a table action. */
+  onExport?: () => void;
+  /** Disables Export CSV, e.g. while saving. */
+  exportDisabled?: boolean;
 }
 
 /**
@@ -286,6 +293,22 @@ export function EditableGrid(props: EditableGridProps) {
           onRowSelectionChange={props.onSelectedRowsChange}
         >
           <DataTable.Pagination defaultPageSize={50} />
+          {props.onExport && (
+            <DataTable.TableActions>
+              <Button disabled={props.exportDisabled} onClick={props.onExport}>
+                Export CSV
+              </Button>
+            </DataTable.TableActions>
+          )}
+          {!readOnly && props.onDeleteRows && (
+            <DataTable.SelectedRowsActions>
+              {(selected) => (
+                <Button onClick={() => props.onDeleteRows?.(selected.map((r) => r.rowId))}>
+                  Delete selected rows ({selected.length})
+                </Button>
+              )}
+            </DataTable.SelectedRowsActions>
+          )}
           {!readOnly && (
             <DataTable.CellActions
               column={(id: string) => id !== ROW_NUMBER_ID}

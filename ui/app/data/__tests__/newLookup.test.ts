@@ -30,18 +30,26 @@ describe('validateNewLookup', () => {
     expect(validateNewLookup({ path: '/lookups/team/ips', columns: cols, lookupField: 'ip' })).toEqual([]);
   });
 
-  it('rejects invalid and non-editable paths', () => {
-    expect(validateNewLookup({ path: '/lookups/x"', columns: cols, lookupField: 'ip' })[0]).toMatch(/path/i);
-    expect(validateNewLookup({ path: '/lookups/dt/x', columns: cols, lookupField: 'ip' })[0]).toMatch(/cannot be edited/);
-    expect(validateNewLookup({ path: '/lookups/_lookup_editor_backups/a', columns: cols, lookupField: 'ip' })[0]).toMatch(
-      /cannot be edited/,
-    );
+  it('rejects invalid and non-editable paths on the path field', () => {
+    const invalid = validateNewLookup({ path: '/lookups/x"', columns: cols, lookupField: 'ip' });
+    expect(invalid).toHaveLength(1);
+    expect(invalid[0].field).toBe('path');
+    expect(invalid[0].message).toMatch(/path/i);
+    for (const path of ['/lookups/dt/x', '/lookups/_lookup_editor_backups/a']) {
+      const errors = validateNewLookup({ path, columns: cols, lookupField: 'ip' });
+      expect(errors).toEqual([{ field: 'path', message: expect.stringMatching(/cannot be edited/) }]);
+    }
   });
 
-  it('needs columns and a key column among them', () => {
-    expect(validateNewLookup({ path: '/lookups/a/b', columns: [], lookupField: '' })).toContain('Add at least one column');
-    expect(validateNewLookup({ path: '/lookups/a/b', columns: cols, lookupField: 'x' })).toContain(
-      'The key column must be one of the columns',
-    );
+  it('needs columns, reported on the columns field', () => {
+    expect(validateNewLookup({ path: '/lookups/a/b', columns: [], lookupField: '' })).toEqual([
+      { field: 'columns', message: 'Add at least one column' },
+    ]);
+  });
+
+  it('needs a key column among the columns, reported on the key field', () => {
+    expect(validateNewLookup({ path: '/lookups/a/b', columns: cols, lookupField: 'x' })).toEqual([
+      { field: 'key', message: 'The key column must be one of the columns' },
+    ]);
   });
 });

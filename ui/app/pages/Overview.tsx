@@ -5,7 +5,7 @@ import { Flex } from '@dynatrace/strato-components/layouts';
 import { TitleBar } from '@dynatrace/strato-components/layouts';
 import { Button } from '@dynatrace/strato-components/buttons';
 import { SearchInput } from '@dynatrace/strato-components/forms';
-import { MessageContainer } from '@dynatrace/strato-components/content';
+import { EmptyState, MessageContainer } from '@dynatrace/strato-components/content';
 import { DataTable, DataTableDefaultCell, type DataTableColumnDef } from '@dynatrace/strato-components/tables';
 import { formatLocalTime } from '../data/backups';
 import { NewLookupDialog, type NewLookupDraft } from '../components/NewLookupDialog';
@@ -103,7 +103,22 @@ export const Overview = () => {
       )}
 
       <DataTable data={filtered} columns={columns} rowId={(r) => r.path} loading={isLoading} sortable resizable fullWidth variant={{ rowDensity: 'default', verticalAlignment: 'center' }}>
-        <DataTable.EmptyState>{search ? 'No lookups match your search.' : 'No editable lookups yet.'}</DataTable.EmptyState>
+        <DataTable.EmptyState>
+          {search ? (
+            <EmptyState size="small" preset="no-result">
+              <EmptyState.Title>No lookups match your search</EmptyState.Title>
+              <EmptyState.Details>Try a different path, name or description.</EmptyState.Details>
+            </EmptyState>
+          ) : (
+            <EmptyState size="small" preset="create-new">
+              <EmptyState.Title>No editable lookups yet</EmptyState.Title>
+              <EmptyState.Details>Create a lookup to start editing it here.</EmptyState.Details>
+              <EmptyState.Actions>
+                <Button onClick={() => setShowNew(true)}>New lookup</Button>
+              </EmptyState.Actions>
+            </EmptyState>
+          )}
+        </DataTable.EmptyState>
         <DataTable.Pagination defaultPageSize={50} />
         <DataTable.RowActions>
           {(row: LookupListItem) => (
