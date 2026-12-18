@@ -565,6 +565,7 @@ export function Editor({ path, initialNew }: { path: string; initialNew: NewLook
         onDeleteRow={onDeleteRow}
         onDeleteRows={onDeleteRows}
         onExport={onExport}
+        exportDisabled={busy}
       />
 
       {columnDialog && (

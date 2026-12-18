@@ -6,9 +6,9 @@ This change brings the UI closer to the Dynatrace design guidelines and Strato c
 
 | Area | Change |
 |---|---|
-| Table actions | "Export CSV" and "Delete selected rows" moved into the data table's own `TableActions` and `SelectedRowsActions` slots. The delete button shows the selected count. |
+| Table actions | "Export CSV" (disabled while saving) and "Delete selected rows" moved into the data table's own `TableActions` and `SelectedRowsActions` slots. The delete button shows the selected count. |
 | Loading | New `DelayedProgress`: the spinner only appears after 500 ms, so quick loads do not flash. Used in the editor and the versions page. |
-| Field errors | `ColumnDialog` and `NewLookupDialog` show validation errors directly under the field they belong to (`FormFieldMessages`), not in one block. CSV parse errors get their own message in the CSV mode. |
+| Field errors | `ColumnDialog` and `NewLookupDialog` show validation errors directly under the field they belong to (`FormFieldMessages`), not in one block. `validateNewLookup` returns `{ field, message }`, so the field no longer depends on the message text. In CSV mode the columns input is hidden, so a columns error is shown in the CSV message instead. |
 | Error toasts | A failed CSV import is shown as an inline message container instead of a persistent toast. |
 | Empty states | The overview uses Strato `EmptyState` presets: `no-result` for a search without hits, `create-new` for an empty list. The empty-state action is a normal button, so the view keeps one accent button (the title bar's "New lookup"). |
 | Navigation | `AppHeader` items set `isSelected` from the current route. |

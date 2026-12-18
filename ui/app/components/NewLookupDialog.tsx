@@ -16,7 +16,7 @@ import { Code, Paragraph } from "@dynatrace/strato-components/typography";
 import type { Column, LookupTable } from "../../../shared/types";
 import { importCsv, readCsvFile } from "../data/importCsv";
 import { MAX_DESCRIPTION, MAX_DISPLAY_NAME } from "../../../shared/validate";
-import { parseColumnSpec, validateNewLookup } from "../data/newLookup";
+import { parseColumnSpec, validateNewLookup, type NewLookupField } from "../data/newLookup";
 import { AccentButton } from "./AccentButton";
 
 export interface NewLookupDraft {
@@ -33,14 +33,11 @@ interface NewLookupDialogProps {
 }
 
 type Source = "columns" | "csv";
-type Field = "path" | "columns" | "key" | "csv";
+type Field = NewLookupField | "csv";
 
-/** The field a validation message belongs to, so it is shown directly below that input. */
-function fieldOf(message: string): Field {
-  if (/path/i.test(message)) return "path";
-  if (/key column/i.test(message)) return "key";
-  if (/csv/i.test(message)) return "csv";
-  return "columns";
+interface FieldMessage {
+  field: Field;
+  message: string;
 }
 
 function FieldError({ message }: { message?: string }) {
@@ -63,9 +60,13 @@ export function NewLookupDialog({ onDismiss, onCreate }: NewLookupDialogProps) {
     table: LookupTable;
   } | null>(null);
   const [lookupField, setLookupField] = useState<string | null>(null);
-  const [errors, setErrors] = useState<string[]>([]);
+  const [errors, setErrors] = useState<FieldMessage[]>([]);
   const [csvError, setCsvError] = useState<string | null>(null);
-  const errorFor = (field: Field) => errors.filter((e) => fieldOf(e) === field).join(". ") || undefined;
+  const errorFor = (field: Field) =>
+    errors
+      .filter((e) => e.field === field)
+      .map((e) => e.message)
+      .join(". ") || undefined;
   const fileInput = useRef<HTMLInputElement>(null);
 
   const parsed = useMemo<{ columns: Column[]; error: string | null }>(() => {
@@ -97,15 +98,16 @@ export function NewLookupDialog({ onDismiss, onCreate }: NewLookupDialogProps) {
 
   const create = () => {
     const trimmedPath = path.trim();
-    const errs = parsed.error
-      ? [parsed.error]
+    const errs: FieldMessage[] = parsed.error
+      ? [{ field: "columns", message: parsed.error }]
       : validateNewLookup({
           path: trimmedPath,
           columns: parsed.columns,
           lookupField: key ?? "",
         });
-    if (source === "csv" && !csv) errs.push("Choose a CSV file");
-    setErrors(errs);
+    if (source === "csv" && !csv) errs.push({ field: "csv", message: "Choose a CSV file" });
+    // In CSV mode the columns input is not visible, so its errors belong to the CSV file.
+    setErrors(source === "csv" ? errs.map((e) => (e.field === "columns" ? { ...e, field: "csv" } : e)) : errs);
     if (errs.length > 0 || !key) return;
     let table: LookupTable;
     if (source === "csv" && csv) {

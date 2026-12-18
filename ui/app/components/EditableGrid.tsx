@@ -182,6 +182,8 @@ interface EditableGridProps {
   onDeleteRows?: (rowIds: string[]) => void;
   /** Exports the current contents; shown as a table action. */
   onExport?: () => void;
+  /** Disables Export CSV, e.g. while saving. */
+  exportDisabled?: boolean;
 }
 
 /**
@@ -293,7 +295,9 @@ export function EditableGrid(props: EditableGridProps) {
           <DataTable.Pagination defaultPageSize={50} />
           {props.onExport && (
             <DataTable.TableActions>
-              <Button onClick={props.onExport}>Export CSV</Button>
+              <Button disabled={props.exportDisabled} onClick={props.onExport}>
+                Export CSV
+              </Button>
             </DataTable.TableActions>
           )}
           {!readOnly && props.onDeleteRows && (
